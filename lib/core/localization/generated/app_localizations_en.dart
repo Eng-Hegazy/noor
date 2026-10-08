@@ -45,7 +45,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSharing => 'Sharing';
 
   @override
+  String get navPrayerAndQibla => 'Prayer & Qibla';
+
+  @override
+  String get navRemembrance => 'Remembrance';
+
+  @override
   String get moreTitle => 'More';
+
+  @override
+  String get homeGreeting => 'Peace be upon you';
+
+  @override
+  String get continueReading => 'Continue Reading';
+
+  @override
+  String get lastRead => 'Last Read';
+
+  @override
+  String get dailySunnah => 'Daily Sunnah';
+
+  @override
+  String get reflectDone => 'Reflect / Done Today';
+
+  @override
+  String get quranSearchHint => 'Search Surahs or Ayahs...';
+
+  @override
+  String get bookmarksTitle => 'Bookmarks';
+
+  @override
+  String get noBookmarksMessage => 'No verses bookmarked yet.';
+
+  @override
+  String get surahLabel => 'Surah';
+
+  @override
+  String get juzLabel => 'Juz';
+
+  @override
+  String get pageLabel => 'Page';
+
+  @override
+  String get ayahLabel => 'Ayah';
+
+  @override
+  String get contentAndLicensing => 'Content & Licensing';
+
+  @override
+  String get tanzilAttributionNotice =>
+      'Quran text provided by the Tanzil Project (tanzil.net) under Creative Commons Attribution 3.0 (CC BY 3.0).';
+
+  @override
+  String get amiriFontAttributionNotice =>
+      'Arabic Quran typography powered by Amiri Quran under SIL Open Font License 1.1.';
+
+  @override
+  String get gpsDeniedMessage =>
+      'Location access is disabled. NOOR calculates prayer times on your device without tracking.';
+
+  @override
+  String get selectLocationManually => 'Select Location Manually';
+
+  @override
+  String get compassUnavailable =>
+      'Magnetic compass sensor unavailable on this device.';
 
   @override
   String get onboardingChooseLanguage => 'Choose your language';

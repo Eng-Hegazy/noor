@@ -45,7 +45,71 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navSharing => 'مشاركة';
 
   @override
+  String get navPrayerAndQibla => 'الصلاة والقبلة';
+
+  @override
+  String get navRemembrance => 'الذِّكْر';
+
+  @override
   String get moreTitle => 'المزيد';
+
+  @override
+  String get homeGreeting => 'السلام عليكم ورحمة الله';
+
+  @override
+  String get continueReading => 'متابعة القراءة';
+
+  @override
+  String get lastRead => 'آخر موضع للقراءة';
+
+  @override
+  String get dailySunnah => 'سُنّة اليوم';
+
+  @override
+  String get reflectDone => 'تأمّل / تم اليوم';
+
+  @override
+  String get quranSearchHint => 'ابحث في السور أو الآيات...';
+
+  @override
+  String get bookmarksTitle => 'العلامات المرجعية';
+
+  @override
+  String get noBookmarksMessage => 'لا توجد علامات مرجعية حتى الآن.';
+
+  @override
+  String get surahLabel => 'سورة';
+
+  @override
+  String get juzLabel => 'جزء';
+
+  @override
+  String get pageLabel => 'صفحة';
+
+  @override
+  String get ayahLabel => 'آية';
+
+  @override
+  String get contentAndLicensing => 'المحتوى والتراخيص';
+
+  @override
+  String get tanzilAttributionNotice =>
+      'النص القرآني مقدم من مشروع تنزيل (tanzil.net) بترخيص المشاع الإبداعي 3.0 (CC BY 3.0).';
+
+  @override
+  String get amiriFontAttributionNotice =>
+      'الخط القرآني مدعوم بخط أميري قرآن تحت رخصة الخط المفتوح SIL 1.1.';
+
+  @override
+  String get gpsDeniedMessage =>
+      'الوصول إلى الموقع معطل. يحسب نور مواقيت الصلاة على جهازك دون أي تتبع.';
+
+  @override
+  String get selectLocationManually => 'تحديد الموقع يدويًا';
+
+  @override
+  String get compassUnavailable =>
+      'مستشعر البوصلة المغناطيسية غير متوفر على هذا الجهاز.';
 
   @override
   String get onboardingChooseLanguage => 'اختر لغتك';

@@ -170,11 +170,131 @@ abstract class AppLocalizations {
   /// **'Sharing'**
   String get navSharing;
 
+  /// No description provided for @navPrayerAndQibla.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer & Qibla'**
+  String get navPrayerAndQibla;
+
+  /// No description provided for @navRemembrance.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembrance'**
+  String get navRemembrance;
+
   /// No description provided for @moreTitle.
   ///
   /// In en, this message translates to:
   /// **'More'**
   String get moreTitle;
+
+  /// No description provided for @homeGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Peace be upon you'**
+  String get homeGreeting;
+
+  /// No description provided for @continueReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Reading'**
+  String get continueReading;
+
+  /// No description provided for @lastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Read'**
+  String get lastRead;
+
+  /// No description provided for @dailySunnah.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Sunnah'**
+  String get dailySunnah;
+
+  /// No description provided for @reflectDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reflect / Done Today'**
+  String get reflectDone;
+
+  /// No description provided for @quranSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Surahs or Ayahs...'**
+  String get quranSearchHint;
+
+  /// No description provided for @bookmarksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get bookmarksTitle;
+
+  /// No description provided for @noBookmarksMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No verses bookmarked yet.'**
+  String get noBookmarksMessage;
+
+  /// No description provided for @surahLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Surah'**
+  String get surahLabel;
+
+  /// No description provided for @juzLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Juz'**
+  String get juzLabel;
+
+  /// No description provided for @pageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page'**
+  String get pageLabel;
+
+  /// No description provided for @ayahLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ayah'**
+  String get ayahLabel;
+
+  /// No description provided for @contentAndLicensing.
+  ///
+  /// In en, this message translates to:
+  /// **'Content & Licensing'**
+  String get contentAndLicensing;
+
+  /// No description provided for @tanzilAttributionNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran text provided by the Tanzil Project (tanzil.net) under Creative Commons Attribution 3.0 (CC BY 3.0).'**
+  String get tanzilAttributionNotice;
+
+  /// No description provided for @amiriFontAttributionNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic Quran typography powered by Amiri Quran under SIL Open Font License 1.1.'**
+  String get amiriFontAttributionNotice;
+
+  /// No description provided for @gpsDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Location access is disabled. NOOR calculates prayer times on your device without tracking.'**
+  String get gpsDeniedMessage;
+
+  /// No description provided for @selectLocationManually.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Location Manually'**
+  String get selectLocationManually;
+
+  /// No description provided for @compassUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnetic compass sensor unavailable on this device.'**
+  String get compassUnavailable;
 
   /// No description provided for @onboardingChooseLanguage.
   ///
