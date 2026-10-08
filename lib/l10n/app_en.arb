@@ -1,0 +1,39 @@
+{
+  "@@locale": "en",
+  "appName": "NOOR",
+  "@appName": {
+    "description": "The application name, shown on the splash screen and app switcher."
+  },
+  "navHome": "Home",
+  "navQuran": "Qur'an",
+  "navPrayer": "Prayer",
+  "navAdhkar": "Adhkar",
+  "navMore": "More",
+  "navQibla": "Qibla",
+  "navHadith": "Hadith",
+  "navTasbeeh": "Tasbeeh",
+  "navCalendar": "Islamic Calendar",
+  "navGoodDeeds": "Good Deeds",
+  "navSharing": "Sharing",
+  "moreTitle": "More",
+  "onboardingChooseLanguage": "Choose your language",
+  "onboardingContinue": "Continue",
+  "featureNotYetAvailable": "This section is still being built",
+  "@featureNotYetAvailable": {
+    "description": "Shown on a placeholder screen for a feature not yet implemented. Never replaced with fabricated content."
+  },
+  "featureNotYetAvailableBody": "We're working on this carefully so the content is accurate before it ships. Please check back in a future update.",
+  "settingsTitle": "Settings",
+  "settingsLanguage": "Language",
+  "settingsAbout": "About NOOR",
+  "prayerNextPrayerLabel": "Next prayer",
+  "prayerCalculationMethod": "Calculation method",
+  "prayerMadhhab": "Madhhab",
+  "commonRetry": "Retry",
+  "commonError": "Something went wrong",
+  "commonLoading": "Loading…",
+  "errorPageTitle": "Page Not Found",
+  "errorPageMessage": "The requested screen could not be found.",
+  "errorReturnHome": "Return to Home"
+}
+

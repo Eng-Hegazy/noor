@@ -1,0 +1,13 @@
+{
+  "source": "Tanzil Project",
+  "sourceUrl": "https://tanzil.net",
+  "license": "CC BY 3.0",
+  "attributionText": "Arabic text: Tanzil Project (tanzil.net)",
+  "licenseDocUrl": "https://tanzil.net/docs/text_license",
+  "contentVersion": "tanzil-uthmani-1.1",
+  "sha256Text": "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8",
+  "sha256Meta": "8867c1d88191472adec9db694b3cd9f135b1a2ef580574d32cf888dcb22c5c7a",
+  "surahCount": 114,
+  "ayahCount": 6236,
+  "generatedAt": "2021-02-01T00:00:00.000Z"
+}
