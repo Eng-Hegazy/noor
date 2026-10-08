@@ -33,27 +33,27 @@ class AppCard extends StatelessWidget {
       width: 1.0,
     );
 
-    Widget content = Container(
-      decoration: BoxDecoration(
-        color: backgroundColor ?? (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+    final bg = backgroundColor ?? (isDark ? AppColors.darkSurface : AppColors.lightSurface);
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
         borderRadius: radius,
-        border: Border.fromBorderSide(border),
+        side: border,
       ),
-      padding: padding,
-      child: child,
+      clipBehavior: Clip.antiAlias,
+      child: onTap != null
+          ? InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: padding,
+                child: child,
+              ),
+            )
+          : Padding(
+              padding: padding,
+              child: child,
+            ),
     );
-
-    if (onTap != null) {
-      content = Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: content,
-        ),
-      );
-    }
-
-    return content;
   }
 }
