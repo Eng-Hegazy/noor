@@ -71,7 +71,7 @@ class ContinueReadingCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    l10n.navQuran,
+                    l10n.continueReading,
                     style: AppTypography.cardTitle(context),
                   ),
                 ],
@@ -85,7 +85,7 @@ class ContinueReadingCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 ),
                 child: Text(
-                  l10n.continueReading,
+                  l10n.lastRead,
                   style: AppTypography.caption(context).copyWith(
                     color: isDark ? AppColors.gold : AppColors.tealPrimary,
                     fontWeight: FontWeight.w600,

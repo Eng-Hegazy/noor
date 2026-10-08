@@ -44,7 +44,7 @@ void main() {
 
       // 3. Continue Reading Card
       expect(find.byType(ContinueReadingCard), findsOneWidget);
-      expect(find.text("Qur'an"), findsOneWidget);
+      expect(find.text('Last Read'), findsOneWidget);
       expect(find.text('Continue Reading'), findsOneWidget);
       expect(find.text('Surah Al-Fatihah'), findsOneWidget);
 
@@ -74,7 +74,7 @@ void main() {
       expect(find.text('العشاء'), findsOneWidget);
 
       // 3. Continue Reading in Arabic
-      expect(find.text('القرآن'), findsOneWidget);
+      expect(find.text('آخر موضع للقراءة'), findsOneWidget);
       expect(find.text('متابعة القراءة'), findsOneWidget);
       expect(find.text('سورة الفاتحة'), findsOneWidget);
 

@@ -15,6 +15,7 @@ import '../../features/sharing/presentation/screens/sharing_home_screen.dart';
 import '../../features/settings/presentation/screens/settings_home_screen.dart';
 import '../../features/settings/presentation/screens/onboarding_language_screen.dart';
 import '../localization/generated/app_localizations.dart';
+import '../navigation/app_shell.dart';
 import 'app_error_screen.dart';
 
 /// Top-level route table for the scaffolding milestone. 'More' fans out
@@ -29,36 +30,46 @@ final GoRouter appRouter = GoRouter(
       path: '/onboarding',
       builder: (context, state) => const OnboardingLanguageScreen(),
     ),
-    GoRoute(
-      path: '/home',
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: '/quran',
-      builder: (context, state) => const QuranHomeScreen(),
+    ShellRoute(
+      builder: (context, state, child) {
+        return AppShell(
+          currentIndex: AppShell.calculateSelectedIndex(context),
+          child: child,
+        );
+      },
       routes: [
         GoRoute(
-          path: 'reader',
-          builder: (context, state) {
-            final surahStr = state.uri.queryParameters['surah'] ?? '1';
-            final ayahStr = state.uri.queryParameters['ayah'] ?? '1';
-            final surahNumber = int.tryParse(surahStr) ?? 1;
-            final ayahNumber = int.tryParse(ayahStr) ?? 1;
-            return QuranReaderScreen(
-              initialSurahNumber: surahNumber,
-              initialAyahNumber: ayahNumber,
-            );
-          },
+          path: '/home',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        GoRoute(
+          path: '/quran',
+          builder: (context, state) => const QuranHomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'reader',
+              builder: (context, state) {
+                final surahStr = state.uri.queryParameters['surah'] ?? '1';
+                final ayahStr = state.uri.queryParameters['ayah'] ?? '1';
+                final surahNumber = int.tryParse(surahStr) ?? 1;
+                final ayahNumber = int.tryParse(ayahStr) ?? 1;
+                return QuranReaderScreen(
+                  initialSurahNumber: surahNumber,
+                  initialAyahNumber: ayahNumber,
+                );
+              },
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/prayer',
+          builder: (context, state) => const PrayerHomeScreen(),
+        ),
+        GoRoute(
+          path: '/adhkar',
+          builder: (context, state) => const AdhkarHomeScreen(),
         ),
       ],
-    ),
-    GoRoute(
-      path: '/prayer',
-      builder: (context, state) => const PrayerHomeScreen(),
-    ),
-    GoRoute(
-      path: '/adhkar',
-      builder: (context, state) => const AdhkarHomeScreen(),
     ),
     GoRoute(
       path: '/more',
