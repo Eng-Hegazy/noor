@@ -116,7 +116,40 @@ class AppTypography {
     );
   }
 
+  // Card Title
+  static TextStyle cardTitle(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 16.0,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+    );
+  }
+
+  // Hadith Arabic Typography
+  static TextStyle hadithArabic(BuildContext context, {double fontSize = 18.0}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontFamily: quranFontFamily,
+      fontFamilyFallback: quranFontFamilyFallback,
+      fontSize: fontSize,
+      height: 1.9,
+      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+    );
+  }
+
   // Label & Captions
+  static TextStyle caption(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 12.0,
+      fontWeight: FontWeight.normal,
+      height: 1.4,
+      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+    );
+  }
+
   static TextStyle labelSmall(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return TextStyle(

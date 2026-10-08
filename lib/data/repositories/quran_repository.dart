@@ -106,5 +106,49 @@ class DatabaseQuranRepository implements QuranContentProvider {
       ),
     );
   }
+
+  Future<List<Surah>> getAllSurahs() async {
+    final query = _db.select(_db.surahs)
+      ..orderBy([(t) => OrderingTerm.asc(t.number)]);
+    return query.get();
+  }
+
+  Future<Surah?> getSurahMetadata(int surahNumber) async {
+    final query = _db.select(_db.surahs)
+      ..where((t) => t.number.equals(surahNumber));
+    return query.getSingleOrNull();
+  }
+
+  Future<KhatmahProgressData?> getLastRead() async {
+    final query = _db.select(_db.khatmahProgress)
+      ..orderBy([(t) => OrderingTerm.desc(t.id)])
+      ..limit(1);
+    return query.getSingleOrNull();
+  }
+
+  Future<void> saveLastRead({
+    required int surahNumber,
+    required int ayahNumber,
+  }) async {
+    final existing = await getLastRead();
+    if (existing != null) {
+      await (_db.update(_db.khatmahProgress)
+            ..where((t) => t.id.equals(existing.id)))
+          .write(
+        KhatmahProgressCompanion(
+          lastReadSurah: Value(surahNumber),
+          lastReadAyah: Value(ayahNumber),
+        ),
+      );
+    } else {
+      await _db.into(_db.khatmahProgress).insert(
+            KhatmahProgressCompanion.insert(
+              startedAt: DateTime.now(),
+              lastReadSurah: Value(surahNumber),
+              lastReadAyah: Value(ayahNumber),
+            ),
+          );
+    }
+  }
 }
 
