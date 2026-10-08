@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:adhan_dart/adhan_dart.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ class QiblaCompass extends StatefulWidget {
 class _QiblaCompassState extends State<QiblaCompass> {
   double? _deviceHeading;
   bool _sensorAvailable = true;
+  StreamSubscription<CompassEvent>? _subscription;
 
   @override
   void initState() {
@@ -40,13 +42,20 @@ class _QiblaCompassState extends State<QiblaCompass> {
     _initCompass();
   }
 
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
   void _initCompass() {
-    if (FlutterCompass.events == null) {
+    final stream = FlutterCompass.events;
+    if (stream == null) {
       setState(() => _sensorAvailable = false);
       return;
     }
 
-    FlutterCompass.events!.listen(
+    _subscription = stream.listen(
       (event) {
         if (!mounted) return;
         if (event.heading == null) {

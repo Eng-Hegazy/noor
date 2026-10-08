@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/navigation/app_shell.dart';
+import '../../../../core/providers/database_providers.dart';
+import '../../../../core/providers/location_provider.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -16,19 +20,33 @@ import '../widgets/prayer_timeline_card.dart';
 ///
 /// Vertical card hierarchy per the approved design:
 /// 1. Calm Header: Greeting + Offline Hijri Date + Settings icon (via [NoorAppBar])
-/// 2. Minimal Prayer Timeline Card: 5-point linear timeline with countdown
-/// 3. Continue Reading Card: Last read Surah/Ayah with geometric rosette & resume
+/// 2. Minimal Prayer Timeline Card: 5-point linear timeline with countdown wired to active settings
+/// 3. Continue Reading Card: Last read Surah/Ayah with geometric rosette & direct resume
 /// 4. Daily Sunnah Reflection Card: Verified Hadith snippet with non-gamified contemplation
 /// 5. Quick access to Remembrance (Adhkar)
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final localeCode = Localizations.localeOf(context).languageCode;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hijriDateString = HijriDate.fromGregorian(DateTime.now()).format(localeCode);
+
+    final location = ref.watch(userLocationProvider);
+    final settings = ref.watch(appSettingsProvider);
+    final prayerService = ref.watch(prayerTimeServiceProvider);
+    final lastReadAsync = ref.watch(lastReadAyahProvider);
+
+    final schedule = prayerService.calculateSchedule(
+      latitude: location.latitude,
+      longitude: location.longitude,
+      date: DateTime.now(),
+      calculationMethod: settings.calculationMethod,
+      madhhab: settings.madhhab,
+      manualAdjustmentMinutes: settings.manualAdjustmentMinutes,
+    );
 
     return Scaffold(
       appBar: NoorAppBar(
@@ -62,12 +80,29 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
 
-          // 2. Minimal Prayer Timeline Card
-          const PrayerTimelineCard(),
+          // 2. Minimal Prayer Timeline Card (synchronized with user location & settings)
+          PrayerTimelineCard(
+            schedule: schedule,
+            onTap: () => context.go('/prayer'),
+          ),
           const SizedBox(height: AppSpacing.md),
 
-          // 3. Continue Reading Card
-          const ContinueReadingCard(),
+          // 3. Continue Reading Card (wired to last read position)
+          lastReadAsync.when(
+            data: (info) => ContinueReadingCard(
+              surahName: info.surahNameEnglish,
+              surahNameArabic: info.surahNameArabic,
+              surahNumber: info.surahNumber,
+              ayahNumber: info.ayahNumber,
+              juzNumber: info.juzNumber,
+              pageNumber: info.pageNumber,
+              onResume: () {
+                context.go('/quran/reader?surah=${info.surahNumber}&ayah=${info.ayahNumber}');
+              },
+            ),
+            loading: () => const ContinueReadingCard(),
+            error: (_, __) => const ContinueReadingCard(),
+          ),
           const SizedBox(height: AppSpacing.md),
 
           // 4. Daily Sunnah Reflection Card

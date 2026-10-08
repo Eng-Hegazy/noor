@@ -7,10 +7,14 @@ import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/navigation/app_shell.dart';
 import '../../../../core/providers/database_providers.dart';
+import '../../../../core/providers/location_provider.dart';
+import '../../../../core/providers/notification_providers.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../services/location/location_service.dart';
 import '../../../../services/prayer/prayer_time_service.dart';
 import '../../../qibla/presentation/widgets/qibla_compass.dart';
 
@@ -21,7 +25,8 @@ import '../../../qibla/presentation/widgets/qibla_compass.dart';
 /// 2. Next prayer countdown banner
 /// 3. Tabbed toggle between Prayer Schedule and Qibla Compass
 /// 4. Calculation method selector & manual location fallback
-/// 5. Restrained notification toggles
+/// 5. Restrained notification toggles persisted via SettingsRepository
+/// 6. Explicit GPS detection & city presets (no silent Makkah fallback)
 class PrayerHomeScreen extends ConsumerStatefulWidget {
   const PrayerHomeScreen({this.initialTab = 0, super.key});
 
@@ -34,20 +39,6 @@ class PrayerHomeScreen extends ConsumerStatefulWidget {
 class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  // Selected parameters (defaults to Makkah if GPS unavailable)
-  double _latitude = 21.4225;
-  double _longitude = 39.8262;
-  String _cityName = 'Makkah al-Mukarramah';
-  String _calculationMethod = 'umm_al_qura';
-  final String _madhhab = 'shafi';
-  final Map<Prayer, bool> _notifications = {
-    Prayer.fajr: true,
-    Prayer.dhuhr: true,
-    Prayer.asr: true,
-    Prayer.maghrib: true,
-    Prayer.isha: true,
-  };
 
   @override
   void initState() {
@@ -65,14 +56,15 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     super.dispose();
   }
 
-  PrayerSchedule _getSchedule() {
+  PrayerSchedule _getSchedule(UserLocation location, AppSettingsState settings) {
     final service = ref.read(prayerTimeServiceProvider);
     return service.calculateSchedule(
-      latitude: _latitude,
-      longitude: _longitude,
+      latitude: location.latitude,
+      longitude: location.longitude,
       date: DateTime.now(),
-      calculationMethod: _calculationMethod,
-      madhhab: _madhhab,
+      calculationMethod: settings.calculationMethod,
+      madhhab: settings.madhhab,
+      manualAdjustmentMinutes: settings.manualAdjustmentMinutes,
     );
   }
 
@@ -116,7 +108,7 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     }
   }
 
-  void _showMethodSelector(BuildContext context) {
+  void _showMethodSelector(BuildContext context, String currentMethod) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final methods = [
       ('muslim_world_league', 'Muslim World League'),
@@ -148,12 +140,15 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
               for (final (id, name) in methods)
                 ListTile(
                   title: Text(name),
-                  trailing: _calculationMethod == id
+                  trailing: currentMethod == id
                       ? const Icon(Icons.check, color: AppColors.tealPrimary)
                       : null,
-                  onTap: () {
-                    setState(() => _calculationMethod = id);
-                    Navigator.pop(sheetContext);
+                  onTap: () async {
+                    await ref.read(appSettingsProvider.notifier).setCalculationMethod(id);
+                    await ref.read(notificationPreferencesProvider.notifier).syncSchedule();
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                    }
                   },
                 ),
             ],
@@ -163,19 +158,9 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     );
   }
 
-  void _showCitySelector(BuildContext context) {
+  void _showCitySelector(BuildContext context, UserLocation currentLocation) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cities = [
-      ('Makkah al-Mukarramah', 21.4225, 39.8262),
-      ('Madinah al-Munawwarah', 24.4672, 39.6111),
-      ('Cairo, Egypt', 30.0444, 31.2357),
-      ('Jerusalem (Al-Quds)', 31.7683, 35.2137),
-      ('Istanbul, Turkey', 41.0082, 28.9784),
-      ('London, UK', 51.5074, -0.1278),
-      ('New York, USA', 40.7128, -74.0060),
-      ('Jakarta, Indonesia', -6.2088, 106.8456),
-      ('Kuala Lumpur, Malaysia', 3.1390, 101.6869),
-    ];
+    final l10n = AppLocalizations.of(context);
 
     showModalBottomSheet<void>(
       context: context,
@@ -190,23 +175,45 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
             padding: AppSpacing.screenPadding,
             children: [
               Text(
-                'Select City Manually',
+                l10n.selectLocationManually,
                 style: AppTypography.cardTitle(context),
               ),
               const SizedBox(height: AppSpacing.sm),
-              for (final (name, lat, lng) in cities)
+              ListTile(
+                leading: const Icon(Icons.my_location, color: AppColors.tealPrimary),
+                title: const Text('Use Current Location (GPS)'),
+                subtitle: const Text('Calculates prayer times on device without tracking'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final success = await ref.read(userLocationProvider.notifier).detectGpsLocation();
+                  if (context.mounted) {
+                    if (success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Location updated successfully')),
+                      );
+                      await ref.read(notificationPreferencesProvider.notifier).syncSchedule();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.gpsDeniedMessage)),
+                      );
+                    }
+                  }
+                },
+              ),
+              const Divider(),
+              for (final city in LocationService.verifiedCities)
                 ListTile(
-                  title: Text(name),
-                  trailing: _cityName == name
+                  title: Text(city.name),
+                  subtitle: Text('${city.latitude.toStringAsFixed(2)}°, ${city.longitude.toStringAsFixed(2)}°'),
+                  trailing: (currentLocation.cityName == city.name && currentLocation.isManual)
                       ? const Icon(Icons.check, color: AppColors.tealPrimary)
                       : null,
-                  onTap: () {
-                    setState(() {
-                      _cityName = name;
-                      _latitude = lat;
-                      _longitude = lng;
-                    });
-                    Navigator.pop(sheetContext);
+                  onTap: () async {
+                    ref.read(userLocationProvider.notifier).setManualCity(city);
+                    await ref.read(notificationPreferencesProvider.notifier).syncSchedule();
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                    }
                   },
                 ),
             ],
@@ -220,6 +227,7 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final location = ref.watch(userLocationProvider);
 
     return Scaffold(
       appBar: NoorAppBar(
@@ -251,8 +259,8 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildPrayerTimesTab(context),
-                _buildQiblaTab(context),
+                _buildPrayerTimesTab(context, location),
+                _buildQiblaTab(context, location),
               ],
             ),
           ),
@@ -261,12 +269,16 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     );
   }
 
-  Widget _buildPrayerTimesTab(BuildContext context) {
+  Widget _buildPrayerTimesTab(BuildContext context, UserLocation location) {
     final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context);
     final timeFormatter = DateFormat.jm(Localizations.localeOf(context).languageCode);
 
-    final sched = _getSchedule();
+    final settings = ref.watch(appSettingsProvider);
+    final notifPrefs = ref.watch(notificationPreferencesProvider);
+
+    final sched = _getSchedule(location, settings);
     final prayers = [
       (Prayer.fajr, sched.fajr, true),
       (Prayer.sunrise, sched.sunrise, false),
@@ -281,6 +293,75 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     return ListView(
       padding: AppSpacing.screenPadding,
       children: [
+        // Location Status Notice when not configured
+        if (!location.isConfigured) ...[
+          AppCard(
+            backgroundColor: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+            borderColor: AppColors.gold,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: AppColors.gold, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isArabic
+                            ? 'الموقع الافتراضي: مكة المكرمة'
+                            : 'Default Location: Makkah al-Mukarramah',
+                        style: AppTypography.cardTitle(context).copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppColors.gold : AppColors.goldMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isArabic
+                      ? 'للحصول على مواقيت الصلاة الدقيقة لمنطقتك، يرجى تفعيل الموقع أو اختيار مدينتك.'
+                      : 'To calculate accurate prayer times for your local area, enable GPS or select your city manually.',
+                  style: AppTypography.bodySmall(context),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () async {
+                        final success = await ref.read(userLocationProvider.notifier).detectGpsLocation();
+                        if (context.mounted) {
+                          if (success) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Location updated successfully')),
+                            );
+                            await ref.read(notificationPreferencesProvider.notifier).syncSchedule();
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.gpsDeniedMessage)),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.my_location, size: 16),
+                      label: Text(isArabic ? 'تحديد عبر GPS' : 'Use GPS'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _showCitySelector(context, location),
+                      icon: const Icon(Icons.location_city, size: 16),
+                      label: Text(isArabic ? 'اختيار مدينة' : 'Select City'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
         // Location & Method selector card
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -288,18 +369,18 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               InkWell(
-                onTap: () => _showCitySelector(context),
+                onTap: () => _showCitySelector(context, location),
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Row(
                   children: [
                     Icon(
-                      Icons.location_on_outlined,
+                      location.isManual ? Icons.location_city : Icons.location_on_outlined,
                       size: 18,
                       color: isDark ? AppColors.gold : AppColors.tealPrimary,
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      _cityName,
+                      location.cityName,
                       style: AppTypography.caption(context).copyWith(
                         fontWeight: FontWeight.bold,
                         color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
@@ -309,10 +390,10 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
                 ),
               ),
               InkWell(
-                onTap: () => _showMethodSelector(context),
+                onTap: () => _showMethodSelector(context, settings.calculationMethod),
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Text(
-                  _getMethodDisplayName(_calculationMethod),
+                  _getMethodDisplayName(settings.calculationMethod),
                   style: AppTypography.caption(context).copyWith(
                     color: isDark ? AppColors.gold : AppColors.tealPrimary,
                   ),
@@ -356,6 +437,7 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
           final time = item.$2;
           final isObligatory = item.$3;
           final isNext = sched.nextPrayer == prayer;
+          final isNotifEnabled = notifPrefs.isEnabled(prayer);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -406,16 +488,14 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
                     AccessibleTapTarget(
                       semanticLabel: 'Toggle reminder for ${_formatPrayerName(prayer, false)}',
                       onTap: () {
-                        setState(() {
-                          _notifications[prayer] = !(_notifications[prayer] ?? true);
-                        });
+                        ref.read(notificationPreferencesProvider.notifier).togglePrayer(prayer);
                       },
                       child: Icon(
-                        (_notifications[prayer] ?? true)
+                        isNotifEnabled
                             ? Icons.notifications_active_outlined
                             : Icons.notifications_off_outlined,
                         size: 20,
-                        color: (_notifications[prayer] ?? true)
+                        color: isNotifEnabled
                             ? (isDark ? AppColors.gold : AppColors.tealPrimary)
                             : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
                       ),
@@ -430,12 +510,12 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     );
   }
 
-  Widget _buildQiblaTab(BuildContext context) {
+  Widget _buildQiblaTab(BuildContext context, UserLocation location) {
     return SingleChildScrollView(
       padding: AppSpacing.screenPadding,
       child: QiblaCompass(
-        latitude: _latitude,
-        longitude: _longitude,
+        latitude: location.latitude,
+        longitude: location.longitude,
       ),
     );
   }

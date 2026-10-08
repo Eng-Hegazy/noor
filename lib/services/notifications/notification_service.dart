@@ -5,9 +5,13 @@
 /// against, not placeholder times.
 abstract interface class NotificationService {
   Future<void> initialize();
+  Future<bool> requestPermissions();
   Future<void> schedulePrayerNotification({
     required String prayerName,
     required DateTime time,
+    String? title,
+    String? body,
   });
+  Future<void> cancelPrayerNotification(String prayerName);
   Future<void> cancelAll();
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/home/presentation/screens/home_screen.dart';
@@ -14,7 +13,6 @@ import '../../features/good_deeds/presentation/screens/good_deeds_home_screen.da
 import '../../features/sharing/presentation/screens/sharing_home_screen.dart';
 import '../../features/settings/presentation/screens/settings_home_screen.dart';
 import '../../features/settings/presentation/screens/onboarding_language_screen.dart';
-import '../localization/generated/app_localizations.dart';
 import '../navigation/app_shell.dart';
 import 'app_error_screen.dart';
 
@@ -72,10 +70,6 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
     GoRoute(
-      path: '/more',
-      builder: (context, state) => const _MoreMenuScreen(),
-    ),
-    GoRoute(
       path: '/qibla',
       builder: (context, state) => const QiblaHomeScreen(),
     ),
@@ -105,34 +99,3 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
-
-class _MoreMenuScreen extends StatelessWidget {
-  const _MoreMenuScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final items = <(String, String)>[
-      (l10n.navQibla, '/qibla'),
-      (l10n.navHadith, '/hadith'),
-      (l10n.navTasbeeh, '/tasbeeh'),
-      (l10n.navCalendar, '/calendar'),
-      (l10n.navGoodDeeds, '/good-deeds'),
-      (l10n.navSharing, '/sharing'),
-      (l10n.settingsTitle, '/settings'),
-    ];
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.moreTitle)),
-      body: ListView(
-        children: [
-          for (final (label, path) in items)
-            ListTile(
-              title: Text(label),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => GoRouter.of(context).go(path),
-            ),
-        ],
-      ),
-    );
-  }
-}

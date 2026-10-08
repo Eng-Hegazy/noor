@@ -121,6 +121,16 @@ class DatabaseQuranRepository implements QuranContentProvider {
     return query.getSingleOrNull();
   }
 
+  Future<QuranAyah?> getAyahMetadata(int surahNumber, int ayahNumberInSurah) async {
+    final query = _db.select(_db.quranAyahs)
+      ..where(
+        (t) =>
+            t.surahNumber.equals(surahNumber) &
+            t.ayahNumberInSurah.equals(ayahNumberInSurah),
+      );
+    return query.getSingleOrNull();
+  }
+
   Future<KhatmahProgressData?> getLastRead() async {
     final query = _db.select(_db.khatmahProgress)
       ..orderBy([(t) => OrderingTerm.desc(t.id)])

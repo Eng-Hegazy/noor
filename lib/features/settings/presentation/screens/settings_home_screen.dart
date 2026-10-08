@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/generated/app_localizations.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -9,31 +11,15 @@ import '../../../../core/widgets/app_card.dart';
 /// The production Settings screen for NOOR.
 ///
 /// Features:
-/// 1. Appearance / Theme selection (Light, Dark, System)
-/// 2. Language switching (English, Arabic)
-/// 3. Prayer calculation method & jurisprudence selection
+/// 1. Appearance / Theme selection (Light, Dark, System) - persisted to SQLite & live app update
+/// 2. Language switching (English, Arabic) - persisted to SQLite & live app update
+/// 3. Prayer calculation method & jurisprudence selection - persisted to SQLite
 /// 4. Explicit Content & Typography Licensing (Tanzil CC BY 3.0, Amiri OFL 1.1)
 /// 5. Privacy & Sadaqah Jariyah pledge
-class SettingsHomeScreen extends StatefulWidget {
+class SettingsHomeScreen extends ConsumerWidget {
   const SettingsHomeScreen({super.key});
 
-  @override
-  State<SettingsHomeScreen> createState() => _SettingsHomeScreenState();
-}
-
-class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
-  String _selectedLanguage = 'en';
-  String _selectedTheme = 'system';
-  String _selectedMethod = 'umm_al_qura';
-  String _selectedMadhhab = 'shafi';
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _selectedLanguage = Localizations.localeOf(context).languageCode;
-  }
-
-  void _showMethodDialog(BuildContext context) {
+  void _showMethodDialog(BuildContext context, WidgetRef ref, String currentMethod) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final methods = [
       ('muslim_world_league', 'Muslim World League'),
@@ -55,14 +41,14 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: methods.map((m) {
-                final isSelected = _selectedMethod == m.$1;
+                final isSelected = currentMethod == m.$1;
                 return ListTile(
                   title: Text(m.$2),
                   trailing: isSelected
                       ? Icon(Icons.check, color: isDark ? AppColors.gold : AppColors.tealPrimary)
                       : null,
                   onTap: () {
-                    setState(() => _selectedMethod = m.$1);
+                    ref.read(appSettingsProvider.notifier).setCalculationMethod(m.$1);
                     Navigator.pop(dialogContext);
                   },
                 );
@@ -74,7 +60,7 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
     );
   }
 
-  void _showMadhhabDialog(BuildContext context) {
+  void _showMadhhabDialog(BuildContext context, WidgetRef ref, String currentMadhhab) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog<void>(
       context: context,
@@ -88,22 +74,22 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
               ListTile(
                 title: const Text('Shafi`i / Maliki / Hanbali (Standard)'),
                 subtitle: const Text('Shadow length factor 1x'),
-                trailing: _selectedMadhhab == 'shafi'
+                trailing: currentMadhhab == 'shafi'
                     ? Icon(Icons.check, color: isDark ? AppColors.gold : AppColors.tealPrimary)
                     : null,
                 onTap: () {
-                  setState(() => _selectedMadhhab = 'shafi');
+                  ref.read(appSettingsProvider.notifier).setMadhhab('shafi');
                   Navigator.pop(dialogContext);
                 },
               ),
               ListTile(
                 title: const Text('Hanafi'),
                 subtitle: const Text('Shadow length factor 2x'),
-                trailing: _selectedMadhhab == 'hanafi'
+                trailing: currentMadhhab == 'hanafi'
                     ? Icon(Icons.check, color: isDark ? AppColors.gold : AppColors.tealPrimary)
                     : null,
                 onTap: () {
-                  setState(() => _selectedMadhhab = 'hanafi');
+                  ref.read(appSettingsProvider.notifier).setMadhhab('hanafi');
                   Navigator.pop(dialogContext);
                 },
               ),
@@ -115,9 +101,10 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final settings = ref.watch(appSettingsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -134,7 +121,7 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _selectedLanguage == 'ar' ? 'العربية' : 'English',
+                  settings.languageCode == 'ar' ? 'العربية' : 'English',
                   style: AppTypography.titleMedium(context),
                 ),
                 SegmentedButton<String>(
@@ -142,9 +129,9 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
                     ButtonSegment(value: 'en', label: Text('English')),
                     ButtonSegment(value: 'ar', label: Text('العربية')),
                   ],
-                  selected: {_selectedLanguage},
+                  selected: {settings.languageCode},
                   onSelectionChanged: (val) {
-                    setState(() => _selectedLanguage = val.first);
+                    ref.read(appSettingsProvider.notifier).setLanguage(val.first);
                   },
                 ),
               ],
@@ -170,9 +157,9 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
                     ButtonSegment(value: 'light', icon: Icon(Icons.light_mode, size: 16)),
                     ButtonSegment(value: 'dark', icon: Icon(Icons.dark_mode, size: 16)),
                   ],
-                  selected: {_selectedTheme},
+                  selected: {settings.themeMode},
                   onSelectionChanged: (val) {
-                    setState(() => _selectedTheme = val.first);
+                    ref.read(appSettingsProvider.notifier).setThemeMode(val.first);
                   },
                 ),
               ],
@@ -189,16 +176,16 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
               children: [
                 ListTile(
                   title: Text(l10n.prayerCalculationMethod),
-                  subtitle: Text(_selectedMethod.replaceAll('_', ' ').toUpperCase()),
+                  subtitle: Text(settings.calculationMethod.replaceAll('_', ' ').toUpperCase()),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showMethodDialog(context),
+                  onTap: () => _showMethodDialog(context, ref, settings.calculationMethod),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   title: Text(l10n.prayerMadhhab),
-                  subtitle: Text(_selectedMadhhab == 'hanafi' ? 'Hanafi' : 'Shafi / Hanbali / Maliki'),
+                  subtitle: Text(settings.madhhab == 'hanafi' ? 'Hanafi' : 'Shafi / Hanbali / Maliki'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showMadhhabDialog(context),
+                  onTap: () => _showMadhhabDialog(context, ref, settings.madhhab),
                 ),
               ],
             ),

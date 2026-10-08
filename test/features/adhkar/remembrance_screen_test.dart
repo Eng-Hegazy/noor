@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noor/core/localization/generated/app_localizations.dart';
 import 'package:noor/core/theme/app_theme.dart';
@@ -9,16 +10,18 @@ import 'package:noor/features/hadith/presentation/screens/hadith_home_screen.dar
 import 'package:noor/features/tasbeeh/presentation/screens/tasbeeh_home_screen.dart';
 
 Widget _buildTestApp(Widget home) {
-  return MaterialApp(
-    theme: AppTheme.light(),
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: home,
+  return ProviderScope(
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: home,
+    ),
   );
 }
 

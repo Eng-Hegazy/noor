@@ -230,15 +230,25 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         actions: [
           if (_currentSurahNumber > 1)
             AccessibleTapTarget(
-              semanticLabel: 'Previous Surah',
+              semanticLabel: isArabic ? 'السورة السابقة' : 'Previous Surah',
               onTap: () => _loadSurah(_currentSurahNumber - 1),
-              child: const Icon(Icons.arrow_back_ios_new, size: 18),
+              child: Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.arrow_forward_ios
+                    : Icons.arrow_back_ios_new,
+                size: 18,
+              ),
             ),
           if (_currentSurahNumber < 114)
             AccessibleTapTarget(
-              semanticLabel: 'Next Surah',
+              semanticLabel: isArabic ? 'السورة التالية' : 'Next Surah',
               onTap: () => _loadSurah(_currentSurahNumber + 1),
-              child: const Icon(Icons.arrow_forward_ios, size: 18),
+              child: Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.arrow_back_ios_new
+                    : Icons.arrow_forward_ios,
+                size: 18,
+              ),
             ),
           const SizedBox(width: AppSpacing.sm),
         ],

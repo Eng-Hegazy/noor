@@ -38,6 +38,7 @@ dependencies:
 
   # Notifications (local only — no push backend)
   flutter_local_notifications: ^17.2.2
+  timezone: ^0.9.4
 
   # Audio
   just_audio: ^0.9.40

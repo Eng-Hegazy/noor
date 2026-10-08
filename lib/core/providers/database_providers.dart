@@ -21,3 +21,39 @@ final quranRepositoryProvider = Provider<DatabaseQuranRepository>((ref) {
 final prayerTimeServiceProvider = Provider<PrayerTimeService>((ref) {
   return PrayerTimeService();
 });
+
+class LastReadInfo {
+  const LastReadInfo({
+    required this.surahNumber,
+    required this.ayahNumber,
+    required this.surahNameArabic,
+    required this.surahNameEnglish,
+    required this.juzNumber,
+    required this.pageNumber,
+  });
+
+  final int surahNumber;
+  final int ayahNumber;
+  final String surahNameArabic;
+  final String surahNameEnglish;
+  final int juzNumber;
+  final int pageNumber;
+}
+
+final lastReadAyahProvider = FutureProvider<LastReadInfo>((ref) async {
+  final repo = ref.watch(quranRepositoryProvider);
+  final lastRead = await repo.getLastRead();
+  final surahNum = lastRead?.lastReadSurah ?? 1;
+  final ayahNum = lastRead?.lastReadAyah ?? 1;
+  final surah = await repo.getSurahMetadata(surahNum);
+  final ayahMeta = await repo.getAyahMetadata(surahNum, ayahNum);
+  return LastReadInfo(
+    surahNumber: surahNum,
+    ayahNumber: ayahNum,
+    surahNameArabic: surah?.nameArabic ?? 'الفاتحة',
+    surahNameEnglish: surah?.nameTransliteration ?? 'Al-Fatihah',
+    juzNumber: ayahMeta?.juz ?? 1,
+    pageNumber: ayahMeta?.page ?? 1,
+  );
+});
+

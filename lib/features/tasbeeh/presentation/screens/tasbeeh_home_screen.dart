@@ -1,44 +1,86 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/navigation/app_shell.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 
-/// Digital Tasbeeh counter screen.
+/// Digital Tasbeeh counter screen with local persistence.
 ///
 /// Features:
 /// 1. Tactile, generous tap area for unhurried dhikr
 /// 2. Traditional presets (SubhanAllah 33, Alhamdulillah 33, Allahu Akbar 34, etc.)
 /// 3. Subtle haptic feedback per tap
 /// 4. Zero streaks, zero gamification, zero psychological pressure
-class TasbeehHomeScreen extends StatefulWidget {
+/// 5. Persistent count stored in local SQLite via [SettingsRepository]
+class TasbeehHomeScreen extends ConsumerStatefulWidget {
   const TasbeehHomeScreen({super.key});
 
   @override
-  State<TasbeehHomeScreen> createState() => _TasbeehHomeScreenState();
+  ConsumerState<TasbeehHomeScreen> createState() => _TasbeehHomeScreenState();
 }
 
-class _TasbeehHomeScreenState extends State<TasbeehHomeScreen> {
-  static const List<(String, String, int)> _presets = [
-    ('سُبْحَانَ اللَّهِ', 'SubhanAllah', 33),
-    ('الْحَمْدُ لِلَّهِ', 'Alhamdulillah', 33),
-    ('اللَّهُ أَكْبَرُ', 'Allahu Akbar', 34),
-    ('أَسْتَغْفِرُ اللَّهَ', 'Astaghfirullah', 100),
-    ('لَا إِلَٰهَ إِلَّا اللَّهُ', 'La ilaha illa Allah', 100),
+class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
+  static const List<(String, String, int, String)> _presets = [
+    ('سُبْحَانَ اللَّهِ', 'SubhanAllah', 33, 'tasbeeh_subhanallah'),
+    ('الْحَمْدُ لِلَّهِ', 'Alhamdulillah', 33, 'tasbeeh_alhamdulillah'),
+    ('اللَّهُ أَكْبَرُ', 'Allahu Akbar', 34, 'tasbeeh_allahuakbar'),
+    ('أَسْتَغْفِرُ اللَّهَ', 'Astaghfirullah', 100, 'tasbeeh_astaghfirullah'),
+    ('لَا إِلَٰهَ إِلَّا اللَّهُ', 'La ilaha illa Allah', 100, 'tasbeeh_lailahaillallah'),
   ];
 
   int _selectedPresetIndex = 0;
   int _count = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _loadCount();
+  }
+
+  String get _currentKey => _presets[_selectedPresetIndex].$4;
+  int get _currentTarget => _presets[_selectedPresetIndex].$3;
+
+  Future<void> _loadCount() async {
+    try {
+      final repo = ref.read(settingsRepositoryProvider);
+      final count = await repo.getTasbeehCount(_currentKey);
+      if (mounted) {
+        setState(() {
+          _count = count;
+        });
+      }
+    } catch (_) {
+      // Default to 0 if db not ready or in mock test environment
+    }
+  }
+
+  void _onPresetChanged(int index) {
+    if (index == _selectedPresetIndex) return;
+    setState(() {
+      _selectedPresetIndex = index;
+      _count = 0;
+    });
+    _loadCount();
+  }
+
   void _increment() {
     HapticFeedback.lightImpact();
+    final newCount = _count + 1;
     setState(() {
-      _count++;
+      _count = newCount;
     });
+    final repo = ref.read(settingsRepositoryProvider);
+    repo.setTasbeehCount(
+      _currentKey,
+      newCount,
+      targetCount: _currentTarget,
+    );
   }
 
   void _confirmReset(BuildContext context) {
@@ -59,6 +101,8 @@ class _TasbeehHomeScreenState extends State<TasbeehHomeScreen> {
             TextButton(
               onPressed: () {
                 setState(() => _count = 0);
+                final repo = ref.read(settingsRepositoryProvider);
+                repo.resetTasbeehCount(_currentKey);
                 Navigator.pop(dialogContext);
               },
               child: const Text('Reset', style: TextStyle(color: AppColors.error)),
@@ -109,10 +153,7 @@ class _TasbeehHomeScreenState extends State<TasbeehHomeScreen> {
                         ),
                         onSelected: (val) {
                           if (val) {
-                            setState(() {
-                              _selectedPresetIndex = index;
-                              _count = 0;
-                            });
+                            _onPresetChanged(index);
                           }
                         },
                       ),

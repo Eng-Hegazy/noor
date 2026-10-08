@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noor/core/localization/generated/app_localizations.dart';
 import 'package:noor/core/routing/app_error_screen.dart';
@@ -7,16 +8,18 @@ import 'package:noor/core/routing/app_router.dart';
 import 'package:noor/features/home/presentation/screens/home_screen.dart';
 
 Widget _buildTestApp({Locale locale = const Locale('en')}) {
-  return MaterialApp.router(
-    locale: locale,
-    routerConfig: appRouter,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: AppLocalizations.supportedLocales,
+  return ProviderScope(
+    child: MaterialApp.router(
+      locale: locale,
+      routerConfig: appRouter,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+    ),
   );
 }
 

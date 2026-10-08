@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noor/core/localization/generated/app_localizations.dart';
 import 'package:noor/core/theme/app_theme.dart';
@@ -9,18 +10,20 @@ import 'package:noor/features/home/presentation/widgets/daily_sunnah_card.dart';
 import 'package:noor/features/home/presentation/widgets/prayer_timeline_card.dart';
 
 Widget _buildHomeTestApp({Locale locale = const Locale('en')}) {
-  return MaterialApp(
-    locale: locale,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: const HomeScreen(),
+  return ProviderScope(
+    child: MaterialApp(
+      locale: locale,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const HomeScreen(),
+    ),
   );
 }
 

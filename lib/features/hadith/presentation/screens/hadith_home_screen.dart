@@ -27,9 +27,9 @@ class HadithItem {
   final String attribution;
 }
 
-/// The 40 Hadith of Imam An-Nawawi (الأربعون النووية) screen.
+/// Selected Hadith from the Forty Hadith of Imam An-Nawawi (مختارات من الأربعين النووية).
 ///
-/// Features authentic verified Hadith texts with full traditional attribution.
+/// Features authentic verified Hadith texts with full canonical attribution.
 class HadithHomeScreen extends StatelessWidget {
   const HadithHomeScreen({super.key});
 
@@ -97,23 +97,49 @@ class HadithHomeScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+
     return Scaffold(
       appBar: NoorAppBar(
         title: Text(l10n.navHadith),
         showSettings: true,
       ),
-      body: ListView.separated(
+      body: ListView(
         padding: AppSpacing.screenPadding,
-        itemCount: hadithList.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, index) {
-          final hadith = hadithList[index];
-
-          return AppCard(
+        children: [
+          // Header Card
+          AppCard(
+            backgroundColor: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
             padding: AppSpacing.cardPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  isArabic
+                      ? 'مختارات من الأربعين النووية'
+                      : 'Selected Hadith from the Forty Hadith',
+                  style: AppTypography.cardTitle(context).copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isArabic
+                      ? 'للإمام يحيى بن شرف النووي رحمه الله. أحاديث صحيحة موثقة بالأسانيد من صحيحي البخاري ومسلم.'
+                      : 'By Imam Yahya ibn Sharaf an-Nawawi (may Allah have mercy on him). Authentic, verified texts from Sahih al-Bukhari and Sahih Muslim.',
+                  style: AppTypography.bodySmall(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final hadith in hadithList) ...[
+            AppCard(
+              padding: AppSpacing.cardPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -181,8 +207,10 @@ class HadithHomeScreen extends StatelessWidget {
                 ),
               ],
             ),
-          );
-        },
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        ],
       ),
     );
   }
