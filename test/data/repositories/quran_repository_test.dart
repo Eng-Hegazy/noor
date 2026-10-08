@@ -176,6 +176,12 @@ void main() {
     expect(translations, isA<List<TranslationText>>());
   });
 
+  test('getTransliterationsForSurah returns transliterations without throwing UnimplementedError',
+      () async {
+    final transliterations = await repository.getTransliterationsForSurah(1);
+    expect(transliterations, isA<List<TranslationText>>());
+  });
+
   test('items without matching ContentSources row are not served without provenance',
       () async {
     // Disable foreign keys temporarily to simulate corrupted/unlinked data

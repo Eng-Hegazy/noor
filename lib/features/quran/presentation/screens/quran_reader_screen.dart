@@ -40,12 +40,15 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   late ScrollController _scrollController;
   List<Ayah> _ayahs = [];
   Map<int, String> _translations = {};
+  Map<int, String> _transliterations = {};
   db.Surah? _surahMetadata;
   db.Surah? _prevSurahMetadata;
   db.Surah? _nextSurahMetadata;
   bool _isLoading = true;
   String? _errorMessage;
   bool _showTranslation = false;
+  bool _showTransliteration = false;
+  bool _showArabicInEnglishMode = true;
   double _fontSize = 24.0;
 
   static const String _basmalaUthmani = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
@@ -97,6 +100,19 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         }
       }
 
+      // Load Latin transliterations for this surah
+      final translitList = await repo.getTransliterationsForSurah(surahNumber);
+      final translitMap = <int, String>{};
+      for (final t in translitList) {
+        final parts = t.contentId.split(':');
+        if (parts.length >= 3) {
+          final aNum = int.tryParse(parts[2]);
+          if (aNum != null) {
+            translitMap[aNum] = t.text;
+          }
+        }
+      }
+
       // Save last read position in SQLite
       await repo.saveLastRead(
         surahNumber: surahNumber,
@@ -108,6 +124,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           _currentSurahNumber = surahNumber;
           _ayahs = ayahs;
           _translations = transMap;
+          _transliterations = translitMap;
           _surahMetadata = metadata;
           _prevSurahMetadata = prev;
           _nextSurahMetadata = next;
@@ -249,6 +266,56 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         }
                       },
                     ),
+                    if (_transliterations[ayah.ayahNumberInSurah] != null)
+                      ListTile(
+                        leading: Icon(
+                          Icons.spellcheck,
+                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                        ),
+                        title: Text(isArabic ? 'نسخ النطق بالحروف اللاتينية' : 'Copy Transliteration'),
+                        onTap: () async {
+                          final text = _transliterations[ayah.ayahNumberInSurah]!;
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (context.mounted) {
+                            Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isArabic
+                                      ? 'تم نسخ النطق اللاتيني إلى الحافظة'
+                                      : 'Transliteration copied to clipboard',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    if (_translations[ayah.ayahNumberInSurah] != null)
+                      ListTile(
+                        leading: Icon(
+                          Icons.translate,
+                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                        ),
+                        title: Text(isArabic ? 'نسخ ترجمة المعنى' : 'Copy Translation'),
+                        onTap: () async {
+                          final text = _translations[ayah.ayahNumberInSurah]!;
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (context.mounted) {
+                            Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isArabic
+                                      ? 'تم نسخ الترجمة إلى الحافظة'
+                                      : 'Translation copied to clipboard',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                      ),
                   ],
                 ),
               ),
@@ -343,20 +410,65 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           ],
         ),
         actions: [
-          // Toggle Translation Action
-          IconButton(
-            icon: Icon(
-              _showTranslation ? Icons.translate : Icons.translate_outlined,
-              color: _showTranslation ? AppColors.gold : null,
-              size: 20,
+          if (isArabic) ...[
+            // Arabic mode: Toggle Latin transliteration
+            IconButton(
+              icon: Icon(
+                _showTransliteration ? Icons.spellcheck : Icons.spellcheck_outlined,
+                color: _showTransliteration ? AppColors.gold : null,
+                size: 20,
+              ),
+              tooltip: 'نطق الحروف اللاتينية (Transliteration)',
+              onPressed: () {
+                setState(() {
+                  _showTransliteration = !_showTransliteration;
+                });
+              },
             ),
-            tooltip: isArabic ? 'عرض الترجمة الإنجليزية' : 'Toggle Translation',
-            onPressed: () {
-              setState(() {
-                _showTranslation = !_showTranslation;
-              });
-            },
-          ),
+            // Arabic mode: Toggle English translation
+            IconButton(
+              icon: Icon(
+                _showTranslation ? Icons.translate : Icons.translate_outlined,
+                color: _showTranslation ? AppColors.gold : null,
+                size: 20,
+              ),
+              tooltip: 'ترجمة المعاني بالإنجليزية',
+              onPressed: () {
+                setState(() {
+                  _showTranslation = !_showTranslation;
+                });
+              },
+            ),
+          ] else ...[
+            // English mode: Toggle Arabic Quran text
+            IconButton(
+              icon: Icon(
+                _showArabicInEnglishMode ? Icons.auto_stories : Icons.auto_stories_outlined,
+                color: _showArabicInEnglishMode ? AppColors.gold : null,
+                size: 20,
+              ),
+              tooltip: 'Toggle Arabic Quran',
+              onPressed: () {
+                setState(() {
+                  _showArabicInEnglishMode = !_showArabicInEnglishMode;
+                });
+              },
+            ),
+            // English mode: Toggle Translation (Meaning)
+            IconButton(
+              icon: Icon(
+                _showTranslation ? Icons.translate : Icons.translate_outlined,
+                color: _showTranslation ? AppColors.gold : null,
+                size: 20,
+              ),
+              tooltip: 'Toggle Meaning / Translation',
+              onPressed: () {
+                setState(() {
+                  _showTranslation = !_showTranslation;
+                });
+              },
+            ),
+          ],
           // Font Size Action
           IconButton(
             icon: const Icon(Icons.format_size, size: 20),
@@ -406,6 +518,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final bool isPageBoundary = previousAyah != null && ayah.page != previousAyah.page;
         final displayText = _getDisplayArabicText(ayah);
         final translation = _translations[ayah.ayahNumberInSurah];
+        final transliteration = _transliterations[ayah.ayahNumberInSurah] ?? '';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -419,55 +532,170 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
               onTap: () => _showAyahActions(ayah, context),
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
+                  color: isDark ? AppColors.darkSurface.withValues(alpha: 0.5) : AppColors.lightSurfaceSubtle.withValues(alpha: 0.4),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Arabic Quran Verse with proper right alignment & Rosette
-                    Text.rich(
-                      TextSpan(
-                        style: AppTypography.quranVerse(context, fontSize: _fontSize).copyWith(
-                          fontFamily: 'AmiriQuran',
-                          height: 2.2,
-                        ),
+                child: isArabic
+                    // ------------------ ARABIC MODE ------------------
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TextSpan(text: displayText),
-                          const TextSpan(text: ' '),
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                              child: AyahRosette(
-                                ayahNumber: ayah.ayahNumberInSurah,
-                                size: 26,
+                          // Arabic Quran Verse with proper right alignment & Rosette
+                          Text.rich(
+                            TextSpan(
+                              style: AppTypography.quranVerse(context, fontSize: _fontSize).copyWith(
+                                fontFamily: 'AmiriQuran',
+                                height: 2.2,
+                              ),
+                              children: [
+                                TextSpan(text: displayText),
+                                const TextSpan(text: ' '),
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                    child: AyahRosette(
+                                      ayahNumber: ayah.ayahNumberInSurah,
+                                      size: 26,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            textAlign: TextAlign.right,
+                            textDirection: TextDirection.rtl,
+                          ),
+
+                          // Optional Latin Transliteration in Arabic mode
+                          if (_showTransliteration && transliteration.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                transliteration,
+                                style: TextStyle(
+                                  fontSize: (_fontSize * 0.65).clamp(13.0, 20.0),
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.5,
+                                  color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                ),
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
                               ),
                             ),
-                          ),
+                          ],
+
+                          // Optional Translation in Arabic mode
+                          if (_showTranslation && translation != null && translation.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              translation,
+                              style: AppTypography.translation(context).copyWith(
+                                fontSize: (_fontSize * 0.58).clamp(12.0, 18.0),
+                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                              ),
+                              textDirection: TextDirection.ltr,
+                              textAlign: TextAlign.left,
+                            ),
+                          ],
+                        ],
+                      )
+                    // ------------------ ENGLISH MODE ------------------
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. PRIMARY: English Latin Transliteration
+                          if (transliteration.isNotEmpty)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  margin: const EdgeInsets.only(top: 2, right: 10),
+                                  decoration: BoxDecoration(
+                                    color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    '${ayah.ayahNumberInSurah}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    transliteration,
+                                    style: TextStyle(
+                                      fontSize: (_fontSize * 0.72).clamp(15.0, 24.0),
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.6,
+                                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                    ),
+                                    textDirection: TextDirection.ltr,
+                                    textAlign: TextAlign.left,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                          // 2. Arabic Uthmani Quran verse in English mode (or when transliteration is unavailable)
+                          if (_showArabicInEnglishMode || transliteration.isEmpty) ...[
+                            if (transliteration.isNotEmpty) const SizedBox(height: 10),
+                            Text.rich(
+                              TextSpan(
+                                style: AppTypography.quranVerse(context, fontSize: _fontSize * 0.92).copyWith(
+                                  fontFamily: 'AmiriQuran',
+                                  height: 2.2,
+                                ),
+                                children: [
+                                  TextSpan(text: displayText),
+                                  const TextSpan(text: ' '),
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                      child: AyahRosette(
+                                        ayahNumber: ayah.ayahNumberInSurah,
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.right,
+                              textDirection: TextDirection.rtl,
+                            ),
+                          ],
+
+                          // 3. Optional Meaning / Translation in English mode
+                          if (_showTranslation && translation != null && translation.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 32),
+                              child: Text(
+                                translation,
+                                style: AppTypography.translation(context).copyWith(
+                                  fontSize: (_fontSize * 0.58).clamp(12.0, 18.0),
+                                  fontStyle: FontStyle.italic,
+                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                ),
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
-                      textAlign: TextAlign.right,
-                      textDirection: TextDirection.rtl,
-                    ),
-
-                    // Optional Inline Translation
-                    if (_showTranslation && translation != null && translation.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        translation,
-                        style: AppTypography.translation(context).copyWith(
-                          fontSize: (_fontSize * 0.58).clamp(12.0, 18.0),
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                        ),
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.left,
-                      ),
-                    ],
-                  ],
-                ),
               ),
             ),
           ],
@@ -512,6 +740,17 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                   ),
                   textDirection: TextDirection.rtl,
                 ),
+                if (!isArabic) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Surah ${metadata.nameTransliteration}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   isArabic
@@ -538,6 +777,19 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.center,
             ),
+            if (!isArabic) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Bismi Allahi alrrahmani alrraheemi',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  fontStyle: FontStyle.italic,
+                  color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
             const SizedBox(height: 8),
           ],
           const Divider(height: 20),

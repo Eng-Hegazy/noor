@@ -277,6 +277,28 @@ class SettingsHomeScreen extends ConsumerWidget {
                 Row(
                   children: [
                     Icon(
+                      Icons.spellcheck,
+                      size: 20,
+                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      'English Quran Transliteration (CC BY 4.0)',
+                      style: AppTypography.titleMedium(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  isArabic
+                      ? 'النطق اللاتيني لآيات القرآن الكريم معتمد من مشروع quran-json (برواية حفص عن عاصم، إعداد ريسان باجا برادانا) تحت رخصة المشاع الإبداعي الدولية CC BY 4.0.'
+                      : 'Quran Latin transliteration in Hafs pronunciation provided by quran-json (Risan Bagja Pradana) under Creative Commons Attribution 4.0 International (CC BY 4.0).',
+                  style: AppTypography.bodySmall(context),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Icon(
                       Icons.font_download_outlined,
                       size: 20,
                       color: isDark ? AppColors.gold : AppColors.tealPrimary,

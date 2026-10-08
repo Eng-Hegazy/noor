@@ -15,4 +15,8 @@ abstract interface class QuranContentProvider {
     int surahNumber,
     String languageCode,
   );
+
+  Future<List<TranslationText>> getTransliterationsForSurah(
+    int surahNumber,
+  );
 }

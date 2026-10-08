@@ -390,6 +390,29 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
+            FutureBuilder<String?>(
+              future: ref.read(quranRepositoryProvider).getTransliterationForAyah(ayah.surahNumber, ayah.ayahNumberInSurah),
+              builder: (context, snapshot) {
+                if (snapshot.hasData && snapshot.data != null && snapshot.data!.isNotEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      snapshot.data!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                      ),
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
           ],
         ),
       ),

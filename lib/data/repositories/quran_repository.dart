@@ -1,4 +1,6 @@
+import 'dart:io' show Platform;
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../content_providers/quran_content_provider.dart';
@@ -17,6 +19,17 @@ class DatabaseQuranRepository implements QuranContentProvider {
 
   final NoorDatabase _db;
   Map<int, List<TranslationText>>? _cachedTranslations;
+  Map<int, List<TranslationText>>? _cachedTransliterations;
+  Map<String, String>? _allTranslationsByContentId;
+  Map<String, String>? _allTransliterationsByContentId;
+
+  bool get _isTest {
+    try {
+      return !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<List<Ayah>> getSurah(int surahNumber) async {
@@ -66,46 +79,115 @@ class DatabaseQuranRepository implements QuranContentProvider {
     return _rowToAyah(row);
   }
 
+  Future<void> _ensureTranslationLoaded() async {
+    if (_cachedTranslations != null) return;
+    final map = <int, List<TranslationText>>{};
+    final byContentId = <String, String>{};
+    try {
+      final loadFuture = rootBundle.loadString('assets/database/en.sahih.txt');
+      final content = _isTest
+          ? await loadFuture.timeout(const Duration(milliseconds: 50))
+          : await loadFuture;
+      final lines = content.split('\n');
+      for (final line in lines) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) continue;
+        final parts = trimmed.split('|');
+        if (parts.length >= 3) {
+          final sNum = int.tryParse(parts[0]);
+          final aNum = int.tryParse(parts[1]);
+          final text = parts.sublist(2).join('|');
+          if (sNum != null && aNum != null) {
+            final contentId = 'quran:$sNum:$aNum';
+            byContentId[contentId] = text;
+            map.putIfAbsent(sNum, () => []).add(
+              TranslationText(
+                contentId: contentId,
+                languageCode: 'en',
+                translator: 'Saheeh International',
+                text: text,
+                sourceName: 'Tanzil Project (tanzil.net)',
+                translationVersion: '1.0',
+              ),
+            );
+          }
+        }
+      }
+      _cachedTranslations = map;
+      _allTranslationsByContentId = byContentId;
+    } catch (_) {
+      _cachedTranslations = {};
+      _allTranslationsByContentId = {};
+    }
+  }
+
+  Future<void> _ensureTransliterationLoaded() async {
+    if (_cachedTransliterations != null) return;
+    final map = <int, List<TranslationText>>{};
+    final byContentId = <String, String>{};
+    try {
+      final loadFuture = rootBundle.loadString('assets/database/en.transliteration.txt');
+      final content = _isTest
+          ? await loadFuture.timeout(const Duration(milliseconds: 50))
+          : await loadFuture;
+      final lines = content.split('\n');
+      for (final line in lines) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) continue;
+        final parts = trimmed.split('|');
+        if (parts.length >= 3) {
+          final sNum = int.tryParse(parts[0]);
+          final aNum = int.tryParse(parts[1]);
+          final text = parts.sublist(2).join('|');
+          if (sNum != null && aNum != null) {
+            final contentId = 'quran:$sNum:$aNum';
+            byContentId[contentId] = text;
+            map.putIfAbsent(sNum, () => []).add(
+              TranslationText(
+                contentId: contentId,
+                languageCode: 'en-translit',
+                translator: 'Risan Bagja Pradana (quran-json)',
+                text: text,
+                sourceName: 'quran-json (CC BY 4.0)',
+                translationVersion: '3.1.2',
+              ),
+            );
+          }
+        }
+      }
+      _cachedTransliterations = map;
+      _allTransliterationsByContentId = byContentId;
+    } catch (_) {
+      _cachedTransliterations = {};
+      _allTransliterationsByContentId = {};
+    }
+  }
+
   @override
   Future<List<TranslationText>> getTranslationsForSurah(
     int surahNumber,
     String languageCode,
   ) async {
-    if (_cachedTranslations == null) {
-      final map = <int, List<TranslationText>>{};
-      try {
-        final content = await rootBundle
-            .loadString('assets/database/en.sahih.txt')
-            .timeout(const Duration(milliseconds: 300));
-        final lines = content.split('\n');
-        for (final line in lines) {
-          final trimmed = line.trim();
-          if (trimmed.isEmpty) continue;
-          final parts = trimmed.split('|');
-          if (parts.length >= 3) {
-            final sNum = int.tryParse(parts[0]);
-            final aNum = int.tryParse(parts[1]);
-            final text = parts.sublist(2).join('|');
-            if (sNum != null && aNum != null) {
-              map.putIfAbsent(sNum, () => []).add(
-                TranslationText(
-                  contentId: 'quran:$sNum:$aNum',
-                  languageCode: 'en',
-                  translator: 'Saheeh International',
-                  text: text,
-                  sourceName: 'Tanzil Project (tanzil.net)',
-                  translationVersion: '1.0',
-                ),
-              );
-            }
-          }
-        }
-        _cachedTranslations = map;
-      } catch (_) {
-        return [];
-      }
-    }
+    await _ensureTranslationLoaded();
     return _cachedTranslations?[surahNumber] ?? [];
+  }
+
+  @override
+  Future<List<TranslationText>> getTransliterationsForSurah(
+    int surahNumber,
+  ) async {
+    await _ensureTransliterationLoaded();
+    return _cachedTransliterations?[surahNumber] ?? [];
+  }
+
+  Future<String?> getTransliterationForAyah(int surahNumber, int ayahNumberInSurah) async {
+    await _ensureTransliterationLoaded();
+    return _allTransliterationsByContentId?['quran:$surahNumber:$ayahNumberInSurah'];
+  }
+
+  Future<String?> getTranslationForAyah(int surahNumber, int ayahNumberInSurah) async {
+    await _ensureTranslationLoaded();
+    return _allTranslationsByContentId?['quran:$surahNumber:$ayahNumberInSurah'];
   }
 
   Ayah _rowToAyah(TypedResult row) {
@@ -220,10 +302,55 @@ class DatabaseQuranRepository implements QuranContentProvider {
     return result != null;
   }
 
-  /// Searches for Ayahs containing the Arabic query string.
+  /// Searches for Ayahs matching Arabic text, Latin transliteration, or English translation.
   Future<List<Ayah>> searchAyahs(String query) async {
     final clean = query.trim();
     if (clean.isEmpty) return [];
+
+    final hasLatin = RegExp(r'[a-zA-Z]').hasMatch(clean);
+    final lowerClean = clean.toLowerCase();
+    final matchingContentIds = <String>{};
+
+    if (hasLatin) {
+      await _ensureTransliterationLoaded();
+      await _ensureTranslationLoaded();
+
+      if (_allTransliterationsByContentId != null) {
+        for (final entry in _allTransliterationsByContentId!.entries) {
+          if (entry.value.toLowerCase().contains(lowerClean)) {
+            matchingContentIds.add(entry.key);
+            if (matchingContentIds.length >= 60) break;
+          }
+        }
+      }
+
+      if (_allTranslationsByContentId != null && matchingContentIds.length < 60) {
+        for (final entry in _allTranslationsByContentId!.entries) {
+          if (entry.value.toLowerCase().contains(lowerClean)) {
+            matchingContentIds.add(entry.key);
+            if (matchingContentIds.length >= 60) break;
+          }
+        }
+      }
+    }
+
+    if (!hasLatin || matchingContentIds.isEmpty) {
+      final q = _db.select(_db.quranAyahs).join([
+        innerJoin(
+          _db.religiousContentItems,
+          _db.religiousContentItems.contentId.equalsExp(_db.quranAyahs.contentId),
+        ),
+        innerJoin(
+          _db.contentSources,
+          _db.contentSources.id.equalsExp(_db.religiousContentItems.sourceId),
+        ),
+      ])
+        ..where(_db.religiousContentItems.arabicText.like('%$clean%'))
+        ..limit(60);
+
+      final rows = await q.get();
+      return rows.map(_rowToAyah).toList();
+    }
 
     final q = _db.select(_db.quranAyahs).join([
       innerJoin(
@@ -235,8 +362,12 @@ class DatabaseQuranRepository implements QuranContentProvider {
         _db.contentSources.id.equalsExp(_db.religiousContentItems.sourceId),
       ),
     ])
-      ..where(_db.religiousContentItems.arabicText.like('%$clean%'))
-      ..limit(100);
+      ..where(_db.quranAyahs.contentId.isIn(matchingContentIds))
+      ..orderBy([
+        OrderingTerm.asc(_db.quranAyahs.surahNumber),
+        OrderingTerm.asc(_db.quranAyahs.ayahNumberInSurah),
+      ])
+      ..limit(60);
 
     final rows = await q.get();
     return rows.map(_rowToAyah).toList();

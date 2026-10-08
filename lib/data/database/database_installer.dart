@@ -77,7 +77,28 @@ class DatabaseInstaller {
   /// If [targetFile] does not exist (fresh launch), the bundled asset is
   /// loaded via [assetBundle] (defaults to [rootBundle]), validated, and
   /// atomically copied into [targetFile].
+  static Future<DatabaseInstallationStatus>? _activeInstallation;
+
   Future<DatabaseInstallationStatus> ensureInstalled({
+    required File targetFile,
+    AssetBundle? assetBundle,
+  }) async {
+    if (_activeInstallation != null) {
+      return _activeInstallation!;
+    }
+    final future = _installInternal(
+      targetFile: targetFile,
+      assetBundle: assetBundle,
+    );
+    _activeInstallation = future;
+    try {
+      return await future;
+    } finally {
+      _activeInstallation = null;
+    }
+  }
+
+  Future<DatabaseInstallationStatus> _installInternal({
     required File targetFile,
     AssetBundle? assetBundle,
   }) async {
@@ -101,12 +122,6 @@ class DatabaseInstaller {
       await parentDir.create(recursive: true);
     }
 
-    // 3. Prepare temporary staging file for atomic installation
-    final tempFile = File('${targetFile.path}.tmp');
-    if (await tempFile.exists()) {
-      await tempFile.delete();
-    }
-
     final bundle = assetBundle ?? rootBundle;
     final ByteData assetData;
     try {
@@ -117,6 +132,9 @@ class DatabaseInstaller {
         e,
       );
     }
+
+    // 3. Prepare unique temporary staging file for atomic installation
+    final tempFile = File('${targetFile.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
 
     try {
       final bytes = assetData.buffer.asUint8List(
@@ -152,14 +170,37 @@ class DatabaseInstaller {
         );
       }
 
-      // Atomically promote temporary file to final target destination
-      await tempFile.rename(targetFile.path);
+      // Ensure destination directory exists
+      if (!await targetFile.parent.exists()) {
+        await targetFile.parent.create(recursive: true);
+      }
+
+      // Promote temporary file to final target destination (atomic rename with copy fallback)
+      try {
+        await tempFile.rename(targetFile.path);
+      } catch (_) {
+        await tempFile.copy(targetFile.path);
+      }
+
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
+
+      // Also clean up any legacy .tmp files if present
+      final legacyTmp = File('${targetFile.path}.tmp');
+      if (await legacyTmp.exists()) {
+        await legacyTmp.delete();
+      }
 
       return DatabaseInstallationStatus.installedFresh;
     } catch (e) {
       // Fail-closed guarantee: clean up any partial or invalid temporary file
       if (await tempFile.exists()) {
         await tempFile.delete();
+      }
+      final legacyTmp = File('${targetFile.path}.tmp');
+      if (await legacyTmp.exists()) {
+        await legacyTmp.delete();
       }
       if (e is DatabaseInstallationException) {
         rethrow;
