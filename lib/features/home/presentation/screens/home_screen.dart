@@ -42,6 +42,7 @@ class HomeScreen extends ConsumerWidget {
     final schedule = prayerService.calculateSchedule(
       latitude: location.latitude,
       longitude: location.longitude,
+      timezoneId: location.timezoneId,
       date: DateTime.now(),
       calculationMethod: settings.calculationMethod,
       madhhab: settings.madhhab,

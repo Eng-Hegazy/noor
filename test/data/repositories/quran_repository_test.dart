@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:noor/data/database/drift/noor_database.dart';
 import 'package:noor/data/database/drift/tables/content_provenance_tables.dart';
 import 'package:noor/data/repositories/quran_repository.dart';
+import 'package:noor/domain/entities/translation.dart';
 
 void main() {
   late NoorDatabase db;
@@ -169,12 +170,10 @@ void main() {
     expect(ayah.provenance.verificationStatus, 'reviewed');
   });
 
-  test('getTranslationsForSurah throws UnimplementedError until translation pipeline is run',
+  test('getTranslationsForSurah returns translations without throwing UnimplementedError',
       () async {
-    expect(
-      () => repository.getTranslationsForSurah(1, 'en'),
-      throwsA(isA<UnimplementedError>()),
-    );
+    final translations = await repository.getTranslationsForSurah(1, 'en');
+    expect(translations, isA<List<TranslationText>>());
   });
 
   test('items without matching ContentSources row are not served without provenance',

@@ -9,14 +9,14 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/ayah_rosette.dart';
 import '../../../../data/database/drift/noor_database.dart' as db;
+import '../../../../domain/entities/ayah.dart';
 
 /// The production Qur'an home screen.
 ///
 /// Features:
 /// 1. Top App Bar with Settings action
-/// 2. Live offline search bar (filter by name, number)
+/// 2. Live offline search across both Surah names and full Ayah texts
 /// 3. Tabbed navigation: Surahs (1..114), Juz (1..30), and Bookmarks
 /// 4. Direct navigation to the Verse-Flow reader
 class QuranHomeScreen extends ConsumerStatefulWidget {
@@ -32,6 +32,7 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
   final TextEditingController _searchController = TextEditingController();
   List<db.Surah> _allSurahs = [];
   List<db.Surah> _filteredSurahs = [];
+  List<Ayah> _matchingAyahs = [];
   List<db.Bookmark> _bookmarks = [];
   bool _isLoading = true;
 
@@ -65,35 +66,59 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
   }
 
-  void _onSearchChanged() {
-    final query = _searchController.text.trim().toLowerCase();
+  Future<void> _onSearchChanged() async {
+    final query = _searchController.text.trim();
     if (query.isEmpty) {
-      setState(() => _filteredSurahs = _allSurahs);
+      setState(() {
+        _filteredSurahs = _allSurahs;
+        _matchingAyahs = [];
+      });
       return;
     }
 
+    final lowerQuery = query.toLowerCase();
+    final matchedSurahs = _allSurahs.where((s) {
+      final matchesNumber = s.number.toString() == lowerQuery;
+      final matchesArabic = s.nameArabic.contains(query);
+      final matchesTranslit = s.nameTransliteration.toLowerCase().contains(lowerQuery);
+      final matchesEnglish = s.nameEnglish.toLowerCase().contains(lowerQuery);
+      return matchesNumber || matchesArabic || matchesTranslit || matchesEnglish;
+    }).toList();
+
     setState(() {
-      _filteredSurahs = _allSurahs.where((s) {
-        final matchesNumber = s.number.toString() == query;
-        final matchesArabic = s.nameArabic.contains(query);
-        final matchesTranslit = s.nameTransliteration.toLowerCase().contains(query);
-        final matchesEnglish = s.nameEnglish.toLowerCase().contains(query);
-        return matchesNumber || matchesArabic || matchesTranslit || matchesEnglish;
-      }).toList();
+      _filteredSurahs = matchedSurahs;
     });
+
+    if (query.length >= 2) {
+      try {
+        final repo = ref.read(quranRepositoryProvider);
+        final ayahs = await repo.searchAyahs(query);
+        if (mounted && _searchController.text.trim() == query) {
+          setState(() {
+            _matchingAyahs = ayahs;
+          });
+        }
+      } catch (_) {}
+    } else {
+      setState(() {
+        _matchingAyahs = [];
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSearchActive = _searchController.text.trim().isNotEmpty;
 
     return Scaffold(
       appBar: NoorAppBar(
@@ -111,7 +136,9 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: l10n.quranSearchHint,
+                hintText: isArabic
+                    ? 'ابحث في أسماء السور أو نص الآيات...'
+                    : 'Search Surahs or Ayah text...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -138,186 +165,57 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
             ),
           ),
 
-          // Tab Bar
-          TabBar(
-            controller: _tabController,
-            indicatorColor: isDark ? AppColors.gold : AppColors.tealPrimary,
-            labelColor: isDark ? AppColors.gold : AppColors.tealPrimary,
-            unselectedLabelColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-            tabs: [
-              Tab(text: l10n.surahLabel),
-              Tab(text: l10n.juzLabel),
-              Tab(text: l10n.bookmarksTitle),
-            ],
-          ),
+          // If search is active, show combined search results (Surahs + Ayahs)
+          if (isSearchActive)
+            Expanded(
+              child: _buildSearchResults(context, isArabic, isDark),
+            )
+          else ...[
+            // Tab Bar
+            TabBar(
+              controller: _tabController,
+              indicatorColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+              labelColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+              unselectedLabelColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              tabs: [
+                Tab(text: l10n.surahLabel),
+                Tab(text: l10n.juzLabel),
+                Tab(text: l10n.bookmarksTitle),
+              ],
+            ),
 
-          // Tab Views
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator.adaptive())
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildSurahsTab(context),
-                      _buildJuzTab(context),
-                      _buildBookmarksTab(context),
-                    ],
-                  ),
-          ),
+            // Tab Views
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator.adaptive())
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildSurahsTab(context, isArabic, isDark),
+                        _buildJuzTab(context, isArabic, isDark),
+                        _buildBookmarksTab(context, isArabic, isDark),
+                      ],
+                    ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildSurahsTab(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    if (_filteredSurahs.isEmpty) {
-      return Center(
-        child: Text(
-          'No Surahs found',
-          style: AppTypography.bodyMedium(context),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: AppSpacing.screenPadding,
-      itemCount: _filteredSurahs.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
-      itemBuilder: (context, index) {
-        final surah = _filteredSurahs[index];
-        final isMeccan = surah.revelationPlace.toLowerCase() == 'meccan';
-
-        return AppCard(
-          onTap: () => context.push('/quran/reader?surah=${surah.number}'),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Text(
-                  '${surah.number}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      surah.nameTransliteration,
-                      style: AppTypography.titleMedium(context),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${surah.nameEnglish} • ${surah.ayahCount} verses',
-                      style: AppTypography.bodySmall(context),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    surah.nameArabic,
-                    style: AppTypography.quranVerse(context, fontSize: 18),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      isMeccan ? 'Meccan' : 'Medinan',
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildJuzTab(BuildContext context) {
-    // 30 Juz standard index table
-    return ListView.separated(
-      padding: AppSpacing.screenPadding,
-      itemCount: 30,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
-      itemBuilder: (context, index) {
-        final juzNumber = index + 1;
-        return AppCard(
-          onTap: () {
-            // Navigate to first surah of this Juz
-            final startSurah = _getJuzStartSurah(juzNumber);
-            context.push('/quran/reader?surah=$startSurah');
-          },
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              AyahRosette(ayahNumber: juzNumber, size: 36),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Juz $juzNumber',
-                      style: AppTypography.titleMedium(context),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _getJuzDescription(juzNumber),
-                      style: AppTypography.bodySmall(context),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildBookmarksTab(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    if (_bookmarks.isEmpty) {
+  Widget _buildSearchResults(BuildContext context, bool isArabic, bool isDark) {
+    if (_filteredSurahs.isEmpty && _matchingAyahs.isEmpty) {
       return Center(
         child: Padding(
           padding: AppSpacing.screenPadding,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.bookmark_border, size: 48, color: AppColors.gold),
+              Icon(Icons.search_off, size: 48, color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary),
               const SizedBox(height: AppSpacing.md),
               Text(
-                l10n.noBookmarksMessage,
-                textAlign: TextAlign.center,
-                style: AppTypography.bodyMedium(context),
+                isArabic ? 'لم يتم العثور على سور' : 'No Surahs found',
+                style: AppTypography.cardTitle(context),
               ),
             ],
           ),
@@ -325,94 +223,335 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
       );
     }
 
-    return ListView.separated(
+    return ListView(
       padding: AppSpacing.screenPadding,
-      itemCount: _bookmarks.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
-      itemBuilder: (context, index) {
-        final bookmark = _bookmarks[index];
-        // Parse contentId e.g. "quran:1:1"
-        final parts = bookmark.contentId.split(':');
-        final surahNum = parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1;
-        final ayahNum = parts.length > 2 ? int.tryParse(parts[2]) ?? 1 : 1;
+      children: [
+        // Matching Surahs Header
+        if (_filteredSurahs.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              isArabic ? 'السور (${_filteredSurahs.length})' : 'Surahs (${_filteredSurahs.length})',
+              style: AppTypography.caption(context).copyWith(
+                fontWeight: FontWeight.bold,
+                color: isDark ? AppColors.gold : AppColors.tealPrimary,
+              ),
+            ),
+          ),
+          ..._filteredSurahs.map((surah) => _buildSurahCard(surah, isArabic, isDark)),
+          const SizedBox(height: AppSpacing.lg),
+        ],
 
-        return AppCard(
-          onTap: () => context.push('/quran/reader?surah=$surahNum&ayah=$ayahNum'),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              const Icon(Icons.bookmark, color: AppColors.gold),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Surah $surahNum, Ayah $ayahNum',
-                      style: AppTypography.titleMedium(context),
-                    ),
-                    if (bookmark.note != null && bookmark.note!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(bookmark.note!, style: AppTypography.bodySmall(context)),
-                    ],
-                  ],
+        // Matching Ayahs Header
+        if (_matchingAyahs.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              isArabic ? 'الآيات الكريمة (${_matchingAyahs.length})' : 'Ayahs (${_matchingAyahs.length})',
+              style: AppTypography.caption(context).copyWith(
+                fontWeight: FontWeight.bold,
+                color: isDark ? AppColors.gold : AppColors.tealPrimary,
+              ),
+            ),
+          ),
+          ..._matchingAyahs.map((ayah) => _buildAyahResultCard(ayah, isArabic, isDark)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSurahCard(db.Surah surah, bool isArabic, bool isDark) {
+    final isMeccan = surah.revelationPlace.toLowerCase() == 'meccan';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: AppCard(
+        onTap: () => context.push('/quran/reader?surah=${surah.number}'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              ),
+              child: Text(
+                '${surah.number}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? AppColors.gold : AppColors.tealPrimary,
                 ),
               ),
-              const Icon(Icons.chevron_right),
-            ],
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isArabic ? 'سُورَةُ ${surah.nameArabic}' : surah.nameTransliteration,
+                    style: AppTypography.titleMedium(context).copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isArabic
+                        ? '${surah.ayahCount} آية • ${isMeccan ? "مكية" : "مدنية"}'
+                        : '${surah.nameEnglish} • ${surah.ayahCount} verses',
+                    style: AppTypography.bodySmall(context),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (!isArabic)
+                  Text(
+                    surah.nameArabic,
+                    style: const TextStyle(
+                      fontFamily: 'Amiri',
+                      fontSize: 18,
+                    ),
+                    textDirection: TextDirection.rtl,
+                  ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    isMeccan ? (isArabic ? 'مكية' : 'Meccan') : (isArabic ? 'مدنية' : 'Medinan'),
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAyahResultCard(Ayah ayah, bool isArabic, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: AppCard(
+        onTap: () => context.push('/quran/reader?surah=${ayah.surahNumber}&ayah=${ayah.ayahNumberInSurah}'),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    isArabic
+                        ? 'سورة ${ayah.surahNumber} • الآية ${ayah.ayahNumberInSurah}'
+                        : 'Surah ${ayah.surahNumber} • Ayah ${ayah.ayahNumberInSurah}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                  ),
+                ),
+                Text(
+                  isArabic ? 'ص ${ayah.page}' : 'p. ${ayah.page}',
+                  style: AppTypography.caption(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              ayah.arabicText,
+              style: const TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: 18,
+                height: 1.8,
+              ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSurahsTab(BuildContext context, bool isArabic, bool isDark) {
+    if (_filteredSurahs.isEmpty) {
+      return Center(
+        child: Text(
+          isArabic ? 'لم يتم العثور على سور' : 'No Surahs found',
+          style: AppTypography.bodyMedium(context),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: AppSpacing.screenPadding,
+      itemCount: _filteredSurahs.length,
+      itemBuilder: (context, index) {
+        return _buildSurahCard(_filteredSurahs[index], isArabic, isDark);
+      },
+    );
+  }
+
+  Widget _buildJuzTab(BuildContext context, bool isArabic, bool isDark) {
+    return ListView.builder(
+      padding: AppSpacing.screenPadding,
+      itemCount: 30,
+      itemBuilder: (context, index) {
+        final juzNumber = index + 1;
+        // Find first surah of this juz
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: AppCard(
+            onTap: () {
+              // Direct navigation to reading view of this juz
+              context.push('/quran/reader?surah=${_firstSurahOfJuz(juzNumber)}');
+            },
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: Text(
+                    '$juzNumber',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    isArabic ? 'الجزء $juzNumber' : 'Juz $juzNumber',
+                    style: AppTypography.titleMedium(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.arrow_back_ios
+                      : Icons.arrow_forward_ios,
+                  size: 14,
+                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  int _getJuzStartSurah(int juzNumber) {
-    // Starting surah for each of the 30 Juz
-    const starts = [
-      1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 11, 12, 15, 17, 18, 21, 23, 25, 27, 29, 33, 36, 39, 41, 46, 51, 58, 67, 78,
+  int _firstSurahOfJuz(int juz) {
+    const juzSurahs = [
+      1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 11, 12, 15, 17, 18, 21, 23, 25, 27,
+      29, 33, 36, 39, 41, 46, 51, 58, 67, 78,
     ];
-    if (juzNumber >= 1 && juzNumber <= 30) {
-      return starts[juzNumber - 1];
-    }
+    if (juz >= 1 && juz <= 30) return juzSurahs[juz - 1];
     return 1;
   }
 
-  String _getJuzDescription(int juzNumber) {
-    const descs = [
-      'Al-Fatihah 1:1 – Al-Baqarah 2:141',
-      'Al-Baqarah 2:142 – Al-Baqarah 2:252',
-      'Al-Baqarah 2:253 – Ali `Imran 3:92',
-      'Ali `Imran 3:93 – An-Nisa 4:23',
-      'An-Nisa 4:24 – An-Nisa 4:147',
-      'An-Nisa 4:148 – Al-Ma`idah 5:81',
-      'Al-Ma`idah 5:82 – Al-An`am 6:110',
-      'Al-An`am 6:111 – Al-A`raf 7:87',
-      'Al-A`raf 7:88 – Al-Anfal 8:40',
-      'Al-Anfal 8:41 – At-Tawbah 9:92',
-      'At-Tawbah 9:93 – Hud 11:5',
-      'Hud 11:6 – Yusuf 12:52',
-      'Yusuf 12:53 – Ibrahim 14:52',
-      'Al-Hijr 15:1 – An-Nahl 16:128',
-      'Al-Isra 17:1 – Al-Kahf 18:74',
-      'Al-Kahf 18:75 – Ta-Ha 20:135',
-      'Al-Anbiya 21:1 – Al-Hajj 22:78',
-      'Al-Mu`minun 23:1 – Al-Furqan 25:20',
-      'Al-Furqan 25:21 – An-Naml 27:55',
-      'An-Naml 27:56 – Al-`Ankabut 29:45',
-      'Al-`Ankabut 29:46 – Al-Ahzab 33:30',
-      'Al-Ahzab 33:31 – Ya-Sin 36:27',
-      'Ya-Sin 36:28 – Az-Zumar 39:31',
-      'Az-Zumar 39:32 – Fussilat 41:46',
-      'Fussilat 41:47 – Al-Jathiyah 45:37',
-      'Al-Ahqaf 46:1 – Adh-Dhariyat 51:30',
-      'Adh-Dhariyat 51:31 – Al-Hadid 57:29',
-      'Al-Mujadila 58:1 – At-Tahrim 66:12',
-      'Al-Mulk 67:1 – Al-Mursalat 77:50',
-      'An-Naba 78:1 – An-Nas 114:6',
-    ];
-    if (juzNumber >= 1 && juzNumber <= 30) {
-      return descs[juzNumber - 1];
+  Widget _buildBookmarksTab(BuildContext context, bool isArabic, bool isDark) {
+    final l10n = AppLocalizations.of(context);
+    if (_bookmarks.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.bookmark_border,
+              size: 48,
+              color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.noBookmarksMessage,
+              style: AppTypography.cardTitle(context),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              isArabic
+                  ? 'اضغط مطولاً على أي آية لحفظ فاصلة قراءة'
+                  : 'Tap any ayah while reading to bookmark it',
+              style: AppTypography.bodySmall(context),
+            ),
+          ],
+        ),
+      );
     }
-    return '';
+
+    return ListView.builder(
+      padding: AppSpacing.screenPadding,
+      itemCount: _bookmarks.length,
+      itemBuilder: (context, index) {
+        final b = _bookmarks[index];
+        final parts = b.contentId.split(':');
+        final surahNum = parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1;
+        final ayahNum = parts.length > 2 ? int.tryParse(parts[2]) ?? 1 : 1;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: AppCard(
+            onTap: () => context.push('/quran/reader?surah=$surahNum&ayah=$ayahNum'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.bookmark, color: AppColors.gold, size: 20),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    isArabic
+                        ? 'سورة $surahNum • الآية $ayahNum'
+                        : 'Surah $surahNum • Ayah $ayahNum',
+                    style: AppTypography.bodyMedium(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  onPressed: () async {
+                    final repo = ref.read(quranRepositoryProvider);
+                    await repo.removeBookmark(b.contentId);
+                    await _loadData();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

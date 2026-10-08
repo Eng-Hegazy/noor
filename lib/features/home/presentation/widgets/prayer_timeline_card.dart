@@ -1,6 +1,5 @@
 import 'package:adhan_dart/adhan_dart.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/localization/generated/app_localizations.dart';
@@ -9,35 +8,24 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../services/prayer/prayer_time_service.dart';
+import '../../../../services/timezone/timezone_service.dart';
 
-/// Minimal linear 5-point prayer timeline card for the Home screen.
-///
-/// Displays Fajr, Dhuhr, Asr, Maghrib, and Isha horizontally, highlights
-/// the upcoming prayer, and shows a countdown badge.
-/// Zero decorative noise, zero animations, 1-tap navigation to full prayer view.
+/// Minimal Prayer Timeline Card displaying a 5-point linear timeline
+/// and next prayer countdown, with full timezone and unconfigured location handling.
 class PrayerTimelineCard extends StatelessWidget {
   const PrayerTimelineCard({
-    this.schedule,
+    required this.schedule,
     this.onTap,
     super.key,
   });
 
-  final PrayerSchedule? schedule;
+  final PrayerSchedule schedule;
   final VoidCallback? onTap;
 
-  PrayerSchedule _getEffectiveSchedule() {
-    if (schedule != null) return schedule!;
-    // Default fallback coordinates: Makkah al-Mukarramah
-    final service = PrayerTimeService();
-    return service.calculateSchedule(
-      latitude: 21.4225,
-      longitude: 39.8262,
-      date: DateTime.now(),
-      calculationMethod: 'umm_al_qura',
-    );
-  }
-
-  String _formatPrayerName(Prayer prayer, AppLocalizations l10n, bool isArabic) {
+  String _formatPrayerName(Prayer? prayer, AppLocalizations l10n, bool isArabic) {
+    if (prayer == null) {
+      return isArabic ? 'الصلاة القادمة' : 'Next Prayer';
+    }
     switch (prayer) {
       case Prayer.fajr:
       case Prayer.fajrAfter:
@@ -56,9 +44,9 @@ class PrayerTimelineCard extends StatelessWidget {
     }
   }
 
-  String _formatCountdown(DateTime target, bool isArabic) {
-    final now = DateTime.now();
-    final diff = target.difference(now);
+  String _formatCountdown(DateTime target, String timezoneId, bool isArabic) {
+    final nowLocal = TimezoneService.nowInLocation(timezoneId);
+    final diff = target.difference(nowLocal);
     if (diff.isNegative) return isArabic ? 'الآن' : 'Now';
 
     final hours = diff.inHours;
@@ -75,46 +63,100 @@ class PrayerTimelineCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sched = _getEffectiveSchedule();
 
-    final timeFormatter = DateFormat.jm(Localizations.localeOf(context).languageCode);
-
-    final prayers = [
-      (Prayer.fajr, sched.fajr),
-      (Prayer.dhuhr, sched.dhuhr),
-      (Prayer.asr, sched.asr),
-      (Prayer.maghrib, sched.maghrib),
-      (Prayer.isha, sched.isha),
-    ];
-
-    final nextName = _formatPrayerName(sched.nextPrayer, l10n, isArabic);
-    final countdown = _formatCountdown(sched.timeForNextPrayer, isArabic);
-
-    return AppCard(
-      onTap: onTap ?? () => context.go('/prayer'),
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+    // Unconfigured state: show prompt to configure location
+    if (!schedule.isLocationConfigured) {
+      return AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.location_on_outlined,
+                color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.access_time_filled,
-                    size: 20,
-                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
                   Text(
-                    l10n.navPrayer,
-                    style: AppTypography.cardTitle(context),
+                    isArabic ? 'تحديد الموقع للمواقيت' : 'Set Location for Prayer Times',
+                    style: AppTypography.cardTitle(context).copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isArabic
+                        ? 'اضغط لاختيار مدينتك أو تفعيل GPS'
+                        : 'Tap to select your city or enable GPS',
+                    style: AppTypography.bodySmall(context).copyWith(
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
+            ),
+            Icon(
+              isArabic ? Icons.arrow_back_ios : Icons.arrow_forward_ios,
+              size: 14,
+              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final locale = Localizations.localeOf(context).languageCode;
+    final timeFormatter = DateFormat.jm(locale);
+
+    final prayers = [
+      (Prayer.fajr, schedule.fajr),
+      (Prayer.dhuhr, schedule.dhuhr),
+      (Prayer.asr, schedule.asr),
+      (Prayer.maghrib, schedule.maghrib),
+      (Prayer.isha, schedule.isha),
+    ];
+
+    final nextName = _formatPrayerName(schedule.nextPrayer, l10n, isArabic);
+    final countdown = _formatCountdown(schedule.timeForNextPrayer, schedule.timezoneId, isArabic);
+    final nowLocal = TimezoneService.nowInLocation(schedule.timezoneId);
+
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: "Prayer Times" + Next prayer countdown badge
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                l10n.navPrayer,
+                style: AppTypography.cardTitle(context),
+              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
                 decoration: BoxDecoration(
                   color: isDark
                       ? AppColors.darkSurfaceSubtle
@@ -138,8 +180,8 @@ class PrayerTimelineCard extends StatelessWidget {
             children: prayers.map((item) {
               final prayer = item.$1;
               final time = item.$2;
-              final isNext = sched.nextPrayer == prayer;
-              final isPassed = DateTime.now().isAfter(time);
+              final isNext = schedule.nextPrayer == prayer;
+              final isPassed = nowLocal.isAfter(time);
 
               Color dotColor;
               if (isNext) {

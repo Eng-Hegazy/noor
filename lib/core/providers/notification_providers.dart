@@ -94,9 +94,15 @@ class NotificationPreferencesNotifier extends StateNotifier<NotificationPreferen
     final prayerService = _ref.read(prayerTimeServiceProvider);
     final notifService = _ref.read(notificationServiceProvider);
 
+    if (!location.isConfigured) {
+      await notifService.cancelAll();
+      return;
+    }
+
     final schedule = prayerService.calculateSchedule(
       latitude: location.latitude,
       longitude: location.longitude,
+      timezoneId: location.timezoneId,
       date: DateTime.now(),
       calculationMethod: settings.calculationMethod,
       madhhab: settings.madhhab,

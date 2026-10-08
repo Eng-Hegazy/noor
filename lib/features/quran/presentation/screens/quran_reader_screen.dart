@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -15,10 +14,13 @@ import '../../../../domain/entities/ayah.dart';
 
 /// The accessible Verse-Flow Qur'an reader screen.
 ///
-/// Implements the approved single active reading mode in V1.
-/// Renders authentic Tanzil Uthmani text with generous line-heights (2.1),
-/// inline geometric rosettes, spatial page boundary markers, and
-/// persistent reading position saving.
+/// Features:
+/// 1. True Uthmani script typography rendered via bundled Amiri Quran font
+/// 2. Natural RTL right-aligned text flow (eliminated distorted `TextAlign.justify`)
+/// 3. Canonical single-Basmala presentation (stripped duplicate from Ayah 1 of Surahs 2-114)
+/// 4. Offline English translation layer (Saheeh International) toggleable per user preference
+/// 5. Variable verse font sizing (20sp to 32sp)
+/// 6. Clean RTL navigation with end-of-surah traversal controls
 class QuranReaderScreen extends ConsumerStatefulWidget {
   const QuranReaderScreen({
     this.initialSurahNumber = 1,
@@ -37,9 +39,16 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   late int _currentSurahNumber;
   late ScrollController _scrollController;
   List<Ayah> _ayahs = [];
+  Map<int, String> _translations = {};
   db.Surah? _surahMetadata;
+  db.Surah? _prevSurahMetadata;
+  db.Surah? _nextSurahMetadata;
   bool _isLoading = true;
   String? _errorMessage;
+  bool _showTranslation = false;
+  double _fontSize = 24.0;
+
+  static const String _basmalaUthmani = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
 
   @override
   void initState() {
@@ -66,6 +75,28 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
       final ayahs = await repo.getSurah(surahNumber);
       final metadata = await repo.getSurahMetadata(surahNumber);
 
+      db.Surah? prev;
+      db.Surah? next;
+      if (surahNumber > 1) {
+        prev = await repo.getSurahMetadata(surahNumber - 1);
+      }
+      if (surahNumber < 114) {
+        next = await repo.getSurahMetadata(surahNumber + 1);
+      }
+
+      // Load translations for this surah
+      final transList = await repo.getTranslationsForSurah(surahNumber, 'en');
+      final transMap = <int, String>{};
+      for (final t in transList) {
+        final parts = t.contentId.split(':');
+        if (parts.length >= 3) {
+          final aNum = int.tryParse(parts[2]);
+          if (aNum != null) {
+            transMap[aNum] = t.text;
+          }
+        }
+      }
+
       // Save last read position in SQLite
       await repo.saveLastRead(
         surahNumber: surahNumber,
@@ -76,9 +107,17 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         setState(() {
           _currentSurahNumber = surahNumber;
           _ayahs = ayahs;
+          _translations = transMap;
           _surahMetadata = metadata;
+          _prevSurahMetadata = prev;
+          _nextSurahMetadata = next;
           _isLoading = false;
         });
+
+        // Scroll back to top on surah switch
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -90,8 +129,31 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     }
   }
 
+  /// Extracts the canonical verse text without duplicated Basmala.
+  ///
+  /// For Surahs 2..114 (except 9), Tanzil prepends the Basmala to Ayah 1.
+  /// Since the header displays the Basmala, we strip it from the first verse body.
+  String _getDisplayArabicText(Ayah ayah) {
+    if (_currentSurahNumber != 1 &&
+        _currentSurahNumber != 9 &&
+        ayah.ayahNumberInSurah == 1) {
+      final raw = ayah.arabicText.trim();
+      // Match with or without diacritics
+      if (raw.startsWith(_basmalaUthmani)) {
+        return raw.substring(_basmalaUthmani.length).trim();
+      }
+      // Tanzil text format check:
+      if (raw.length > 38 && raw.contains('ٱلرَّحِيمِ')) {
+        final idx = raw.indexOf('ٱلرَّحِيمِ');
+        return raw.substring(idx + 'ٱلرَّحِيمِ'.length).trim();
+      }
+    }
+    return ayah.arabicText;
+  }
+
   void _showAyahActions(Ayah ayah, BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final repo = ref.read(quranRepositoryProvider);
 
     showModalBottomSheet<void>(
@@ -127,7 +189,9 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Juz ${ayah.juz} • Page ${ayah.page}',
+                      isArabic
+                          ? 'الجزء ${ayah.juz} • الصفحة ${ayah.page}'
+                          : 'Juz ${ayah.juz} • Page ${ayah.page}',
                       style: AppTypography.caption(context),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -136,7 +200,11 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined,
                         color: isDark ? AppColors.gold : AppColors.tealPrimary,
                       ),
-                      title: Text(isBookmarked ? 'Remove Bookmark' : 'Add Bookmark'),
+                      title: Text(
+                        isBookmarked
+                            ? (isArabic ? 'إزالة الفاصلة' : 'Remove Bookmark')
+                            : (isArabic ? 'حفظ الفاصلة' : 'Add Bookmark'),
+                      ),
                       onTap: () async {
                         if (isBookmarked) {
                           await repo.removeBookmark(ayah.contentId);
@@ -148,7 +216,9 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                isBookmarked ? 'Bookmark removed' : 'Bookmark saved',
+                                isBookmarked
+                                    ? (isArabic ? 'تمت إزالة الفاصلة' : 'Bookmark removed')
+                                    : (isArabic ? 'تم حفظ الفاصلة' : 'Bookmark saved'),
                               ),
                               duration: const Duration(seconds: 2),
                             ),
@@ -161,31 +231,72 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         Icons.copy_outlined,
                         color: isDark ? AppColors.gold : AppColors.tealPrimary,
                       ),
-                      title: const Text('Copy Arabic Text'),
+                      title: Text(isArabic ? 'نسخ الآية الكريمة' : 'Copy Arabic Text'),
                       onTap: () async {
                         await Clipboard.setData(ClipboardData(text: ayah.arabicText));
                         if (context.mounted) {
                           Navigator.pop(sheetContext);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Ayah text copied to clipboard'),
-                              duration: Duration(seconds: 2),
+                            SnackBar(
+                              content: Text(
+                                isArabic
+                                    ? 'تم نسخ الآية إلى الحافظة'
+                                    : 'Ayah text copied to clipboard',
+                              ),
+                              duration: const Duration(seconds: 2),
                             ),
                           );
                         }
                       },
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Source: ${ayah.provenance.sourceName} • ${ayah.provenance.license}',
-                      style: AppTypography.caption(context).copyWith(
-                        color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-                        fontSize: 10,
-                      ),
-                    ),
                   ],
                 ),
               ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showFontSizeDialog() {
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(isArabic ? 'حجم الخط القرآني' : 'Quran Font Size'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+                    style: AppTypography.quranVerse(context, fontSize: _fontSize),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  Slider(
+                    value: _fontSize,
+                    min: 18.0,
+                    max: 36.0,
+                    divisions: 9,
+                    label: '${_fontSize.round()} sp',
+                    onChanged: (val) {
+                      setDialogState(() => _fontSize = val);
+                      setState(() => _fontSize = val);
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(isArabic ? 'تم' : 'Done'),
+                ),
+              ],
             );
           },
         );
@@ -200,12 +311,16 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final surahTitle = _surahMetadata != null
-        ? (isArabic ? 'سورة ${_surahMetadata!.nameArabic}' : 'Surah ${_surahMetadata!.nameTransliteration}')
+        ? (isArabic
+            ? 'سُورَةُ ${_surahMetadata!.nameArabic}'
+            : 'Surah ${_surahMetadata!.nameTransliteration}')
         : '${l10n.surahLabel} $_currentSurahNumber';
 
     final firstAyah = _ayahs.isNotEmpty ? _ayahs.first : null;
     final topSubhead = firstAyah != null
-        ? '${l10n.juzLabel} ${firstAyah.juz} • ${l10n.pageLabel} ${firstAyah.page}'
+        ? (isArabic
+            ? 'الجزء ${firstAyah.juz} • الصفحة ${firstAyah.page}'
+            : '${l10n.juzLabel} ${firstAyah.juz} • ${l10n.pageLabel} ${firstAyah.page}')
         : '';
 
     return Scaffold(
@@ -228,76 +343,60 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           ],
         ),
         actions: [
-          if (_currentSurahNumber > 1)
-            AccessibleTapTarget(
-              semanticLabel: isArabic ? 'السورة السابقة' : 'Previous Surah',
-              onTap: () => _loadSurah(_currentSurahNumber - 1),
-              child: Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.arrow_forward_ios
-                    : Icons.arrow_back_ios_new,
-                size: 18,
-              ),
+          // Toggle Translation Action
+          IconButton(
+            icon: Icon(
+              _showTranslation ? Icons.translate : Icons.translate_outlined,
+              color: _showTranslation ? AppColors.gold : null,
+              size: 20,
             ),
-          if (_currentSurahNumber < 114)
-            AccessibleTapTarget(
-              semanticLabel: isArabic ? 'السورة التالية' : 'Next Surah',
-              onTap: () => _loadSurah(_currentSurahNumber + 1),
-              child: Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.arrow_back_ios_new
-                    : Icons.arrow_forward_ios,
-                size: 18,
-              ),
-            ),
-          const SizedBox(width: AppSpacing.sm),
+            tooltip: isArabic ? 'عرض الترجمة الإنجليزية' : 'Toggle Translation',
+            onPressed: () {
+              setState(() {
+                _showTranslation = !_showTranslation;
+              });
+            },
+          ),
+          // Font Size Action
+          IconButton(
+            icon: const Icon(Icons.format_size, size: 20),
+            tooltip: isArabic ? 'تعديل حجم الخط' : 'Change Font Size',
+            onPressed: _showFontSizeDialog,
+          ),
         ],
       ),
-      body: _buildBody(context),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: Text(_errorMessage!, textAlign: TextAlign.center),
+                  ),
+                )
+              : _buildReaderBody(context, isArabic, isDark),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator.adaptive());
-    }
-
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: AppSpacing.screenPadding,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: AppTypography.bodyMedium(context),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ElevatedButton(
-                onPressed: () => _loadSurah(_currentSurahNumber),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Determine if Bismillah should be shown in header
-    // Al-Fatihah (1) has Bismillah as verse 1. At-Tawbah (9) has no Bismillah.
+  Widget _buildReaderBody(BuildContext context, bool isArabic, bool isDark) {
+    // Canonical Basmala rules:
+    // Surah 1: Basmala IS Verse 1. Header does not show separate Basmala banner.
+    // Surah 9 (At-Tawbah): NO Basmala anywhere.
+    // Surahs 2..114: Header displays decorative Basmala banner.
     final showBismillahHeader = _currentSurahNumber != 1 && _currentSurahNumber != 9;
 
     return ListView.builder(
       controller: _scrollController,
-      padding: AppSpacing.screenPadding,
-      itemCount: _ayahs.length + 1, // Header + verses
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      itemCount: _ayahs.length + 2, // Header (0) + verses (1..N) + Footer (N+1)
       itemBuilder: (context, index) {
         if (index == 0) {
           return _buildSurahHeader(context, showBismillahHeader);
+        }
+
+        // Bottom Surah Navigation Footer
+        if (index == _ayahs.length + 1) {
+          return _buildSurahNavigationFooter(context, isArabic, isDark);
         }
 
         final ayah = _ayahs[index - 1];
@@ -305,6 +404,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
 
         // Check if page boundary was crossed
         final bool isPageBoundary = previousAyah != null && ayah.page != previousAyah.page;
+        final displayText = _getDisplayArabicText(ayah);
+        final translation = _translations[ayah.ayahNumberInSurah];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,28 +418,55 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
             InkWell(
               onTap: () => _showAyahActions(ayah, context),
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 4),
-                child: Text.rich(
-                  TextSpan(
-                    style: AppTypography.quranVerse(context),
-                    children: [
-                      TextSpan(text: ayah.arabicText),
-                      const TextSpan(text: ' '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                          child: AyahRosette(
-                            ayahNumber: ayah.ayahNumberInSurah,
-                            size: 26,
-                          ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Arabic Quran Verse with proper right alignment & Rosette
+                    Text.rich(
+                      TextSpan(
+                        style: AppTypography.quranVerse(context, fontSize: _fontSize).copyWith(
+                          fontFamily: 'AmiriQuran',
+                          height: 2.2,
                         ),
+                        children: [
+                          TextSpan(text: displayText),
+                          const TextSpan(text: ' '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                              child: AyahRosette(
+                                ayahNumber: ayah.ayahNumberInSurah,
+                                size: 26,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.right,
+                      textDirection: TextDirection.rtl,
+                    ),
+
+                    // Optional Inline Translation
+                    if (_showTranslation && translation != null && translation.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        translation,
+                        style: AppTypography.translation(context).copyWith(
+                          fontSize: (_fontSize * 0.58).clamp(12.0, 18.0),
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        ),
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.left,
                       ),
                     ],
-                  ),
-                  textAlign: TextAlign.justify,
-                  textDirection: TextDirection.rtl,
+                  ],
                 ),
               ),
             ),
@@ -350,33 +478,45 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
 
   Widget _buildSurahHeader(BuildContext context, bool showBismillah) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final metadata = _surahMetadata;
     if (metadata == null) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
       child: Column(
         children: [
+          // Surah Title Frame
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               border: Border.all(
-                color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                color: isDark
+                    ? AppColors.gold.withValues(alpha: 0.4)
+                    : AppColors.tealPrimary.withValues(alpha: 0.3),
+                width: 1.5,
               ),
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
             ),
             child: Column(
               children: [
                 Text(
                   'سُورَةُ ${metadata.nameArabic}',
-                  style: AppTypography.quranVerse(context, fontSize: 22).copyWith(
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
+                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
                   ),
                   textDirection: TextDirection.rtl,
                 ),
+                const SizedBox(height: 4),
                 Text(
-                  '${metadata.nameEnglish} • ${metadata.ayahCount} Verses • ${metadata.revelationPlace.toUpperCase()}',
+                  isArabic
+                      ? '${metadata.ayahCount} آية • ${metadata.revelationPlace == "meccan" ? "مكية" : "مدنية"}'
+                      : '${metadata.nameEnglish} • ${metadata.ayahCount} Verses • ${metadata.revelationPlace.toUpperCase()}',
                   style: AppTypography.caption(context).copyWith(
                     fontWeight: FontWeight.w500,
                   ),
@@ -384,17 +524,89 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
               ],
             ),
           ),
+
+          // Central Basmala Banner for Surahs 2..114 (except 9)
           if (showBismillah) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-              style: AppTypography.quranVerse(context, fontSize: 20),
+            const SizedBox(height: 14),
+            const Text(
+              _basmalaUthmani,
+              style: TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: 22,
+                height: 1.8,
+              ),
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 8),
           ],
-          const Divider(height: AppSpacing.lg),
+          const Divider(height: 20),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSurahNavigationFooter(BuildContext context, bool isArabic, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Previous Surah Button
+          if (_prevSurahMetadata != null)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _loadSurah(_currentSurahNumber - 1),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                ),
+                icon: Icon(
+                  isArabic ? Icons.arrow_forward : Icons.arrow_back,
+                  size: 16,
+                ),
+                label: Text(
+                  isArabic
+                      ? 'السابقة: ${_prevSurahMetadata!.nameArabic}'
+                      : 'Prev: ${_prevSurahMetadata!.nameEnglish}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
+          else
+            const Spacer(),
+
+          const SizedBox(width: 12),
+
+          // Next Surah Button
+          if (_nextSurahMetadata != null)
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _loadSurah(_currentSurahNumber + 1),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.tealPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                ),
+                icon: Icon(
+                  isArabic ? Icons.arrow_back : Icons.arrow_forward,
+                  size: 16,
+                ),
+                label: Text(
+                  isArabic
+                      ? 'التالية: ${_nextSurahMetadata!.nameArabic}'
+                      : 'Next: ${_nextSurahMetadata!.nameEnglish}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
+          else
+            const Spacer(),
         ],
       ),
     );

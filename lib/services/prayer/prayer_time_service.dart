@@ -1,5 +1,7 @@
 import 'package:adhan_dart/adhan_dart.dart';
 
+import '../timezone/timezone_service.dart';
+
 class PrayerSchedule {
   const PrayerSchedule({
     required this.fajr,
@@ -11,17 +13,39 @@ class PrayerSchedule {
     required this.currentPrayer,
     required this.nextPrayer,
     required this.timeForNextPrayer,
+    required this.timezoneId,
+    this.isLocationConfigured = true,
   });
 
+  /// All times are in the local wall-clock timezone of the user's location.
   final DateTime fajr;
   final DateTime sunrise;
   final DateTime dhuhr;
   final DateTime asr;
   final DateTime maghrib;
   final DateTime isha;
-  final Prayer currentPrayer;
-  final Prayer nextPrayer;
+  final Prayer? currentPrayer;
+  final Prayer? nextPrayer;
   final DateTime timeForNextPrayer;
+  final String timezoneId;
+  final bool isLocationConfigured;
+
+  factory PrayerSchedule.unconfigured() {
+    final now = DateTime.now();
+    return PrayerSchedule(
+      fajr: now,
+      sunrise: now,
+      dhuhr: now,
+      asr: now,
+      maghrib: now,
+      isha: now,
+      currentPrayer: null,
+      nextPrayer: null,
+      timeForNextPrayer: now,
+      timezoneId: 'UTC',
+      isLocationConfigured: false,
+    );
+  }
 }
 
 class PrayerTimeService {
@@ -77,13 +101,19 @@ class PrayerTimeService {
   }
 
   PrayerSchedule calculateSchedule({
-    required double latitude,
-    required double longitude,
-    required DateTime date,
+    required double? latitude,
+    required double? longitude,
+    required String? timezoneId,
+    DateTime? date,
     String calculationMethod = 'muslim_world_league',
     String madhhab = 'shafi',
     double manualAdjustmentMinutes = 0.0,
   }) {
+    if (latitude == null || longitude == null) {
+      return PrayerSchedule.unconfigured();
+    }
+
+    final localNow = TimezoneService.toLocationTime(date ?? DateTime.now(), timezoneId);
     final coordinates = Coordinates(latitude, longitude);
     final params = _resolveParameters(calculationMethod, madhhab);
 
@@ -101,25 +131,73 @@ class PrayerTimeService {
 
     final prayerTimes = PrayerTimes(
       coordinates: coordinates,
-      date: date,
+      date: localNow,
       calculationParameters: params,
       precision: true,
     );
 
-    final currentPrayer = prayerTimes.currentPrayer(date: date);
-    final nextPrayer = prayerTimes.nextPrayer(date: date);
-    final nextTime = prayerTimes.timeForPrayer(nextPrayer);
+    final fajr = TimezoneService.toLocationTime(prayerTimes.fajr, timezoneId);
+    final sunrise = TimezoneService.toLocationTime(prayerTimes.sunrise, timezoneId);
+    final dhuhr = TimezoneService.toLocationTime(prayerTimes.dhuhr, timezoneId);
+    final asr = TimezoneService.toLocationTime(prayerTimes.asr, timezoneId);
+    final maghrib = TimezoneService.toLocationTime(prayerTimes.maghrib, timezoneId);
+    final isha = TimezoneService.toLocationTime(prayerTimes.isha, timezoneId);
+
+    // Explicit interval determination relative to local wall-clock time
+    Prayer? current;
+    Prayer next;
+    DateTime nextTime;
+
+    if (localNow.isBefore(fajr)) {
+      current = null;
+      next = Prayer.fajr;
+      nextTime = fajr;
+    } else if (localNow.isBefore(sunrise)) {
+      current = Prayer.fajr;
+      next = Prayer.sunrise;
+      nextTime = sunrise;
+    } else if (localNow.isBefore(dhuhr)) {
+      current = Prayer.sunrise;
+      next = Prayer.dhuhr;
+      nextTime = dhuhr;
+    } else if (localNow.isBefore(asr)) {
+      current = Prayer.dhuhr;
+      next = Prayer.asr;
+      nextTime = asr;
+    } else if (localNow.isBefore(maghrib)) {
+      current = Prayer.asr;
+      next = Prayer.maghrib;
+      nextTime = maghrib;
+    } else if (localNow.isBefore(isha)) {
+      current = Prayer.maghrib;
+      next = Prayer.isha;
+      nextTime = isha;
+    } else {
+      // Past Isha: next prayer is tomorrow's Fajr
+      current = Prayer.isha;
+      next = Prayer.fajr;
+      final tomorrow = localNow.add(const Duration(days: 1));
+      final tomorrowPt = PrayerTimes(
+        coordinates: coordinates,
+        date: tomorrow,
+        calculationParameters: params,
+        precision: true,
+      );
+      nextTime = TimezoneService.toLocationTime(tomorrowPt.fajr, timezoneId);
+    }
 
     return PrayerSchedule(
-      fajr: prayerTimes.fajr,
-      sunrise: prayerTimes.sunrise,
-      dhuhr: prayerTimes.dhuhr,
-      asr: prayerTimes.asr,
-      maghrib: prayerTimes.maghrib,
-      isha: prayerTimes.isha,
-      currentPrayer: currentPrayer,
-      nextPrayer: nextPrayer,
+      fajr: fajr,
+      sunrise: sunrise,
+      dhuhr: dhuhr,
+      asr: asr,
+      maghrib: maghrib,
+      isha: isha,
+      currentPrayer: current,
+      nextPrayer: next,
       timeForNextPrayer: nextTime,
+      timezoneId: timezoneId ?? 'UTC',
+      isLocationConfigured: true,
     );
   }
 }

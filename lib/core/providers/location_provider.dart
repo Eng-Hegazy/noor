@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/location/city_database.dart';
 import '../../services/location/location_service.dart';
 
 final locationServiceProvider = Provider<LocationService>((ref) {
@@ -12,25 +13,18 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
   final LocationService _service;
 
   /// Attempts to fetch live device GPS coordinates.
-  /// Returns true if successful, false if permission was denied or GPS disabled.
-  Future<bool> detectGpsLocation() async {
-    final location = await _service.fetchCurrentGpsLocation();
-    if (location != null) {
-      state = location;
-      return true;
+  /// Returns a [GpsResult] with clear diagnostic failure status if unsuccessful.
+  Future<GpsResult> detectGpsLocation() async {
+    final result = await _service.fetchCurrentGpsLocation();
+    if (result.isSuccess && result.location != null) {
+      state = result.location!;
     }
-    return false;
+    return result;
   }
 
-  /// Sets the active location from one of the verified city presets.
-  void setManualCity(CityPreset city) {
-    state = UserLocation(
-      latitude: city.latitude,
-      longitude: city.longitude,
-      cityName: city.name,
-      isManual: true,
-      isConfigured: true,
-    );
+  /// Sets the active location from the verified global city database.
+  void setManualCity(CityItem city) {
+    state = UserLocation.fromCity(city);
   }
 
   /// Sets custom manual coordinates.
@@ -38,18 +32,31 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
     required double latitude,
     required double longitude,
     required String cityName,
+    required String cityNameArabic,
+    required String countryName,
+    required String countryNameArabic,
+    required String timezoneId,
   }) {
     state = UserLocation(
       latitude: latitude,
       longitude: longitude,
       cityName: cityName,
-      isManual: true,
-      isConfigured: true,
+      cityNameArabic: cityNameArabic,
+      countryName: countryName,
+      countryNameArabic: countryNameArabic,
+      timezoneId: timezoneId,
+      sourceType: LocationSourceType.manual,
     );
+  }
+
+  /// Explicitly unconfigures location.
+  void clearLocation() {
+    state = UserLocation.unconfigured();
   }
 }
 
-final userLocationProvider = StateNotifierProvider<UserLocationNotifier, UserLocation>((ref) {
+final userLocationProvider =
+    StateNotifierProvider<UserLocationNotifier, UserLocation>((ref) {
   final service = ref.watch(locationServiceProvider);
   return UserLocationNotifier(service);
 });

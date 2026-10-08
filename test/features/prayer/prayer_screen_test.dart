@@ -7,8 +7,17 @@ import 'package:noor/core/theme/app_theme.dart';
 import 'package:noor/features/prayer/presentation/screens/prayer_home_screen.dart';
 import 'package:noor/features/qibla/presentation/widgets/qibla_compass.dart';
 
+import 'package:noor/core/providers/location_provider.dart';
+import 'package:noor/services/location/city_database.dart';
+
 Widget _buildPrayerTestApp({Widget? home}) {
   return ProviderScope(
+    overrides: [
+      userLocationProvider.overrideWith(
+        (ref) => UserLocationNotifier(ref.watch(locationServiceProvider))
+          ..setManualCity(CityDatabase.cities.first),
+      ),
+    ],
     child: MaterialApp(
       theme: AppTheme.light(),
       localizationsDelegates: const [

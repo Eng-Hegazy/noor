@@ -70,8 +70,12 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
   }
 
   void _increment() {
-    HapticFeedback.lightImpact();
     final newCount = _count + 1;
+    if (_currentTarget > 0 && newCount % _currentTarget == 0) {
+      HapticFeedback.heavyImpact();
+    } else {
+      HapticFeedback.lightImpact();
+    }
     setState(() {
       _count = newCount;
     });
@@ -85,18 +89,23 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
 
   void _confirmReset(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
 
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          title: const Text('Reset Counter?'),
-          content: const Text('Are you sure you want to reset the tasbeeh counter to zero?'),
+          title: Text(isArabic ? 'إعادة ضبط العداد؟' : 'Reset Counter?'),
+          content: Text(
+            isArabic
+                ? 'هل أنت متأكد من تصفير عداد التسبيح؟'
+                : 'Are you sure you want to reset the tasbeeh counter to zero?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(isArabic ? 'إلغاء' : 'Cancel'),
             ),
             TextButton(
               onPressed: () {
@@ -105,7 +114,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
                 repo.resetTasbeehCount(_currentKey);
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: Text(isArabic ? 'تصفير' : 'Reset', style: const TextStyle(color: AppColors.error)),
             ),
           ],
         );
@@ -117,6 +126,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final currentPreset = _presets[_selectedPresetIndex];
     final target = currentPreset.$3;
     final progress = (target > 0) ? (_count % target) / target : 0.0;
@@ -142,7 +152,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.sm),
                       child: ChoiceChip(
-                        label: Text(preset.$2),
+                        label: Text(isArabic ? preset.$1 : preset.$2),
                         selected: isSelected,
                         selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
                         labelStyle: TextStyle(
@@ -173,7 +183,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                '${currentPreset.$2} • Target: $target',
+                '${isArabic ? currentPreset.$1 : currentPreset.$2} • ${isArabic ? 'الهدف: $target' : 'Target: $target'}',
                 style: AppTypography.caption(context).copyWith(
                   color: isDark ? AppColors.gold : AppColors.tealPrimary,
                   fontWeight: FontWeight.w600,
@@ -185,8 +195,8 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
               // Circular Counter Tap Target
               Center(
                 child: AccessibleTapTarget(
-                  semanticLabel: 'Count dhikr',
-                  semanticHint: 'Double tap to increment tasbeeh count',
+                  semanticLabel: isArabic ? 'عد الذكر' : 'Count dhikr',
+                  semanticHint: isArabic ? 'اضغط لزيادة العداد' : 'Tap to increment tasbeeh count',
                   onTap: _increment,
                   child: Stack(
                     alignment: Alignment.center,
@@ -235,7 +245,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
                               ),
                             ),
                             Text(
-                              'Tap anywhere',
+                              isArabic ? 'اضغط في أي مكان' : 'Tap anywhere',
                               style: AppTypography.caption(context),
                             ),
                           ],
@@ -253,7 +263,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   AccessibleTapTarget(
-                    semanticLabel: 'Reset counter',
+                    semanticLabel: isArabic ? 'إعادة ضبط العداد' : 'Reset counter',
                     onTap: () => _confirmReset(context),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -269,7 +279,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
                         children: [
                           const Icon(Icons.refresh, size: 18),
                           const SizedBox(width: AppSpacing.sm),
-                          Text('Reset', style: AppTypography.titleMedium(context)),
+                          Text(isArabic ? 'تصفير' : 'Reset', style: AppTypography.titleMedium(context)),
                         ],
                       ),
                     ),

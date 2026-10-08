@@ -68,3 +68,15 @@ flutter:
   assets:
     - assets/database/noor.sqlite
     - assets/database/manifest.json
+    - assets/database/en.sahih.txt
+    - assets/fonts/
+
+  fonts:
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700

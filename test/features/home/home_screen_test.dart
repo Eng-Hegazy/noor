@@ -9,8 +9,17 @@ import 'package:noor/features/home/presentation/widgets/continue_reading_card.da
 import 'package:noor/features/home/presentation/widgets/daily_sunnah_card.dart';
 import 'package:noor/features/home/presentation/widgets/prayer_timeline_card.dart';
 
+import 'package:noor/core/providers/location_provider.dart';
+import 'package:noor/services/location/city_database.dart';
+
 Widget _buildHomeTestApp({Locale locale = const Locale('en')}) {
   return ProviderScope(
+    overrides: [
+      userLocationProvider.overrideWith(
+        (ref) => UserLocationNotifier(ref.watch(locationServiceProvider))
+          ..setManualCity(CityDatabase.cities.first),
+      ),
+    ],
     child: MaterialApp(
       locale: locale,
       theme: AppTheme.light(),

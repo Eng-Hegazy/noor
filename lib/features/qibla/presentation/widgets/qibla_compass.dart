@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:adhan_dart/adhan_dart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 
 import '../../../../core/localization/generated/app_localizations.dart';
@@ -9,14 +9,17 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../services/qibla/geomagnetic_service.dart';
 
-/// Unhurried, dignified Qibla compass widget.
+/// Accurate, smoothed, and dignified Qibla compass widget.
 ///
 /// Features:
-/// 1. Real-time compass heading from device magnetometer
-/// 2. Astronomical Qibla direction calculation via [Qibla.qibla]
-/// 3. Clear alignment feedback when pointing toward Makkah (within ±3°)
-/// 4. Graceful offline fallback when magnetometer sensor is unavailable
+/// 1. True North geodetic bearing calculation to the Kaaba
+/// 2. Geomagnetic declination correction based on NOAA WMM
+/// 3. Low-pass filtered sensor smoothing to eliminate jitter
+/// 4. Proximity handling for Makkah / Al-Masjid Al-Haram
+/// 5. Upright counter-rotated Kaaba badge preventing inverted text
+/// 6. Sensor calibration guide when sensor accuracy is low
 class QiblaCompass extends StatefulWidget {
   const QiblaCompass({
     required this.latitude,
@@ -32,9 +35,13 @@ class QiblaCompass extends StatefulWidget {
 }
 
 class _QiblaCompassState extends State<QiblaCompass> {
-  double? _deviceHeading;
+  double _smoothedHeading = 0.0;
   bool _sensorAvailable = true;
+  int? _sensorAccuracy;
+  bool _hasHapticFired = false;
   StreamSubscription<CompassEvent>? _subscription;
+
+  static const double _smoothingFactor = 0.18; // Low-pass filter weight
 
   @override
   void initState() {
@@ -61,8 +68,28 @@ class _QiblaCompassState extends State<QiblaCompass> {
         if (event.heading == null) {
           setState(() => _sensorAvailable = false);
         } else {
+          final magneticHeading = event.heading!;
+          final declination = GeomagneticService.getDeclination(widget.latitude, widget.longitude);
+          final trueHeading = (magneticHeading + declination + 360.0) % 360.0;
+
+          // Low-pass circular angle smoothing
+          final diff = ((trueHeading - _smoothedHeading + 180) % 360) - 180;
+          final newSmoothed = (_smoothedHeading + diff * _smoothingFactor + 360) % 360;
+
+          final trueBearing = GeomagneticService.calculateTrueQiblaBearing(widget.latitude, widget.longitude);
+          final angleOffset = (((trueBearing - newSmoothed + 180) % 360) - 180).abs();
+          final isAligned = angleOffset <= 2.5;
+
+          if (isAligned && !_hasHapticFired) {
+            HapticFeedback.mediumImpact();
+            _hasHapticFired = true;
+          } else if (!isAligned) {
+            _hasHapticFired = false;
+          }
+
           setState(() {
-            _deviceHeading = event.heading;
+            _smoothedHeading = newSmoothed;
+            _sensorAccuracy = event.accuracy?.round();
             _sensorAvailable = true;
           });
         }
@@ -78,147 +105,274 @@ class _QiblaCompassState extends State<QiblaCompass> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final qiblaDirection = Qibla.qibla(Coordinates(widget.latitude, widget.longitude));
-
-    // Difference between heading and Qibla direction
-    final heading = _deviceHeading ?? 0.0;
-    final diff = ((qiblaDirection - heading + 180) % 360) - 180;
-    final isAligned = _sensorAvailable && diff.abs() <= 3.0;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Direction Banner
-        Text(
-          '${qiblaDirection.toStringAsFixed(1)}°',
-          style: AppTypography.headlineLarge(context).copyWith(
-            color: isDark ? AppColors.gold : AppColors.tealPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          isAligned
-              ? 'Aligned with the Kaaba'
-              : 'Qibla Bearing from True North',
-          style: AppTypography.bodySmall(context).copyWith(
-            color: isAligned ? AppColors.gold : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-            fontWeight: isAligned ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-
-        // Compass Dial
-        Center(
-          child: SizedBox(
-            width: 260,
-            height: 260,
-            child: Stack(
-              alignment: Alignment.center,
+    // Check proximity to Makkah (within 1km of Kaaba)
+    final isAtHaram = GeomagneticService.isAtHaram(widget.latitude, widget.longitude);
+    if (isAtHaram) {
+      return Center(
+        child: Padding(
+          padding: AppSpacing.screenPadding,
+          child: AppCard(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Outer Ring
-                Container(
-                  width: 260,
-                  height: 260,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isAligned
-                          ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                          : (isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder),
-                      width: isAligned ? 3 : 2,
-                    ),
-                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                const Icon(Icons.mosque, size: 48, color: AppColors.gold),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  isArabic ? 'أنت في رحاب المسجد الحرام' : 'You are at the Sacred Mosque',
+                  style: AppTypography.cardTitle(context).copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
                   ),
+                  textAlign: TextAlign.center,
                 ),
-
-                // Rotating dial based on device heading
-                Transform.rotate(
-                  angle: -heading * (math.pi / 180),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Cardinal points
-                      const Positioned(
-                        top: 12,
-                        child: Text('N', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
-                      ),
-                      const Positioned(
-                        bottom: 12,
-                        child: Text('S', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                      const Positioned(
-                        right: 14,
-                        child: Text('E', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                      const Positioned(
-                        left: 14,
-                        child: Text('W', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-
-                      // Kaaba Pointer Needle
-                      Transform.rotate(
-                        angle: qiblaDirection * (math.pi / 180),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 28),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.navigation,
-                                  size: 32,
-                                  color: isAligned
-                                      ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                                      : (isDark ? AppColors.goldMuted : AppColors.gold),
-                                ),
-                                const SizedBox(height: 2),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'KAABA',
-                                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Center Pivot Dot
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: isAligned
-                        ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                        : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                    shape: BoxShape.circle,
-                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  isArabic
+                      ? 'استقبل الكعبة المشرفة مباشرة؛ فصلاتك صحيحة إلى أي جهة منها.'
+                      : 'Face the Holy Kaaba directly. Prayer is valid facing it in any direction.',
+                  style: AppTypography.bodySmall(context),
+                  textAlign: TextAlign.center,
                 ),
               ],
             ),
           ),
         ),
+      );
+    }
 
-        const SizedBox(height: AppSpacing.xl),
+    final trueBearing = GeomagneticService.calculateTrueQiblaBearing(widget.latitude, widget.longitude);
+    final declination = GeomagneticService.getDeclination(widget.latitude, widget.longitude);
+    final distanceKm = GeomagneticService.distanceToKaabaKm(widget.latitude, widget.longitude);
 
-        // Fallback banner when magnetic sensor is absent
-        if (!_sensorAvailable)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppCard(
+    // Angular difference between smoothed true heading and true Qibla bearing
+    final diff = ((trueBearing - _smoothedHeading + 180) % 360) - 180;
+    final isAligned = _sensorAvailable && diff.abs() <= 2.5;
+
+    final relativeNeedleRad = diff * (math.pi / 180.0);
+
+    return SingleChildScrollView(
+      padding: AppSpacing.screenPadding,
+      child: Column(
+        children: [
+          // Direction Header & Angle Banner
+          Text(
+            '${trueBearing.toStringAsFixed(1)}°',
+            style: AppTypography.headlineLarge(context).copyWith(
+              color: isAligned ? AppColors.gold : (isDark ? AppColors.gold : AppColors.tealPrimary),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            isAligned
+                ? (isArabic ? 'أنت باتجاه القبلة تماماً' : 'Aligned with the Kaaba')
+                : (isArabic
+                    ? 'اتجاه القبلة من الشمال الحقيقي'
+                    : 'Qibla Bearing from True North'),
+            style: AppTypography.bodySmall(context).copyWith(
+              color: isAligned
+                  ? AppColors.gold
+                  : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+              fontWeight: isAligned ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            isArabic
+                ? 'المسافة إلى مكة: ${distanceKm.toStringAsFixed(0)} كم • تصحيح المغناطيسية: ${declination >= 0 ? '+' : ''}${declination.toStringAsFixed(1)}°'
+                : 'Distance to Makkah: ${distanceKm.toStringAsFixed(0)} km • Declination: ${declination >= 0 ? '+' : ''}${declination.toStringAsFixed(1)}°',
+            style: AppTypography.caption(context).copyWith(
+              fontSize: 11,
+              color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Compass Dial
+          Center(
+            child: SizedBox(
+              width: 270,
+              height: 270,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Outer Dial Ring with dynamic glow on alignment
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    width: 270,
+                    height: 270,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isAligned
+                            ? AppColors.gold
+                            : (isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder),
+                        width: isAligned ? 3.5 : 2.0,
+                      ),
+                      boxShadow: isAligned
+                          ? [
+                              BoxShadow(
+                                color: AppColors.gold.withValues(alpha: 0.3),
+                                blurRadius: 18,
+                                spreadRadius: 3,
+                              ),
+                            ]
+                          : null,
+                      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                    ),
+                  ),
+
+                  // Rotating Compass Dial (Cardinals rotate so North aligns to True North)
+                  Transform.rotate(
+                    angle: -_smoothedHeading * (math.pi / 180.0),
+                    child: const Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Cardinal Points
+                        Positioned(
+                          top: 10,
+                          child: Text(
+                            'N',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 10,
+                          child: Text(
+                            'S',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 12,
+                          child: Text(
+                            'E',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 12,
+                          child: Text(
+                            'W',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Qibla Pointer Needle & Upright Kaaba Badge
+                  Transform.rotate(
+                    angle: relativeNeedleRad,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Needle pointer
+                            Icon(
+                              Icons.navigation,
+                              size: 36,
+                              color: isAligned ? AppColors.gold : AppColors.goldMuted,
+                            ),
+                            const SizedBox(height: 4),
+                            // Kaaba Badge: Counter-rotated to ALWAYS stay visually upright
+                            Transform.rotate(
+                              angle: -relativeNeedleRad,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isAligned
+                                      ? AppColors.gold
+                                      : (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isAligned ? AppColors.gold : AppColors.darkCardBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  isArabic ? 'الكعبة' : 'KAABA',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: isAligned
+                                        ? Colors.black
+                                        : (isDark ? Colors.white : AppColors.tealPrimary),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Center Pivot Dot
+                  Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: isAligned ? AppColors.gold : AppColors.tealPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // Low sensor accuracy calibration prompt
+          if (_sensorAccuracy != null && _sensorAccuracy! < 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: AppCard(
+                backgroundColor: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+                child: Row(
+                  children: [
+                    const Icon(Icons.sync_problem, color: AppColors.gold, size: 20),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        isArabic
+                            ? 'دقة الحساس منخفضة: حرك هاتفك على شكل رقم 8 في الهواء لمعايرة البوصلة.'
+                            : 'Compass accuracy low: move your phone in a figure-8 motion to calibrate.',
+                        style: AppTypography.caption(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Fallback notice when magnetic sensor is absent
+          if (!_sensorAvailable)
+            AppCard(
               backgroundColor: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
               child: Row(
                 children: [
@@ -233,8 +387,8 @@ class _QiblaCompassState extends State<QiblaCompass> {
                 ],
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

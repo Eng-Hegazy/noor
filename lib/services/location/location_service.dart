@@ -1,18 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
-class CityPreset {
-  const CityPreset({
-    required this.name,
-    required this.nameArabic,
-    required this.latitude,
-    required this.longitude,
-  });
+import 'city_database.dart';
 
-  final String name;
-  final String nameArabic;
-  final double latitude;
-  final double longitude;
+enum LocationSourceType {
+  gps,
+  manual,
+  unconfigured,
+}
+
+enum GpsError {
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  timeout,
+  unknown,
+}
+
+class GpsResult {
+  const GpsResult.success(this.location) : error = null;
+  const GpsResult.failure(this.error) : location = null;
+
+  final UserLocation? location;
+  final GpsError? error;
+
+  bool get isSuccess => location != null;
 }
 
 class UserLocation {
@@ -20,24 +32,76 @@ class UserLocation {
     required this.latitude,
     required this.longitude,
     required this.cityName,
-    required this.isManual,
-    this.isConfigured = true,
+    required this.cityNameArabic,
+    required this.countryName,
+    required this.countryNameArabic,
+    required this.timezoneId,
+    required this.sourceType,
   });
 
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
   final String cityName;
-  final bool isManual;
-  final bool isConfigured;
+  final String cityNameArabic;
+  final String countryName;
+  final String countryNameArabic;
+  final String timezoneId;
+  final LocationSourceType sourceType;
 
-  /// Default unconfigured fallback location (clearly flagged as unconfigured)
+  bool get isConfigured =>
+      sourceType != LocationSourceType.unconfigured &&
+      latitude != null &&
+      longitude != null;
+
+  bool get isManual => sourceType == LocationSourceType.manual;
+
+  String localizedCity(bool isArabic) {
+    if (!isConfigured) {
+      return isArabic ? 'الموقع غير محدد' : 'Location Not Set';
+    }
+    return isArabic ? cityNameArabic : cityName;
+  }
+
   factory UserLocation.unconfigured() {
     return const UserLocation(
-      latitude: 21.4225,
-      longitude: 39.8262,
-      cityName: 'Location Not Set (Tap to Configure)',
-      isManual: true,
-      isConfigured: false,
+      latitude: null,
+      longitude: null,
+      cityName: 'Location Not Set',
+      cityNameArabic: 'الموقع غير محدد',
+      countryName: '',
+      countryNameArabic: '',
+      timezoneId: 'UTC',
+      sourceType: LocationSourceType.unconfigured,
+    );
+  }
+
+  factory UserLocation.fromCity(CityItem city) {
+    return UserLocation(
+      latitude: city.latitude,
+      longitude: city.longitude,
+      cityName: city.nameEn,
+      cityNameArabic: city.nameAr,
+      countryName: city.countryEn,
+      countryNameArabic: city.countryAr,
+      timezoneId: city.timezoneId,
+      sourceType: LocationSourceType.manual,
+    );
+  }
+
+  factory UserLocation.fromGps({
+    required double latitude,
+    required double longitude,
+  }) {
+    final nearest = CityDatabase.findNearest(latitude, longitude);
+    return UserLocation(
+      latitude: latitude,
+      longitude: longitude,
+      cityName: '${nearest.nameEn} (GPS)',
+      cityNameArabic: '${nearest.nameAr} (موقعي)',
+      countryName: nearest.countryEn,
+      countryNameArabic: nearest.countryAr,
+      timezoneId: nearest.timezoneId,
+      sourceType: LocationSourceType.gps,
     );
   }
 
@@ -45,15 +109,21 @@ class UserLocation {
     double? latitude,
     double? longitude,
     String? cityName,
-    bool? isManual,
-    bool? isConfigured,
+    String? cityNameArabic,
+    String? countryName,
+    String? countryNameArabic,
+    String? timezoneId,
+    LocationSourceType? sourceType,
   }) {
     return UserLocation(
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       cityName: cityName ?? this.cityName,
-      isManual: isManual ?? this.isManual,
-      isConfigured: isConfigured ?? this.isConfigured,
+      cityNameArabic: cityNameArabic ?? this.cityNameArabic,
+      countryName: countryName ?? this.countryName,
+      countryNameArabic: countryNameArabic ?? this.countryNameArabic,
+      timezoneId: timezoneId ?? this.timezoneId,
+      sourceType: sourceType ?? this.sourceType,
     );
   }
 }
@@ -61,63 +131,6 @@ class UserLocation {
 /// On-device location service handling GPS detection and verified manual fallbacks.
 class LocationService {
   LocationService();
-
-  static const List<CityPreset> verifiedCities = [
-    CityPreset(
-      name: 'Makkah al-Mukarramah',
-      nameArabic: 'مكة المكرمة',
-      latitude: 21.4225,
-      longitude: 39.8262,
-    ),
-    CityPreset(
-      name: 'Madinah al-Munawwarah',
-      nameArabic: 'المدينة المنورة',
-      latitude: 24.4672,
-      longitude: 39.6111,
-    ),
-    CityPreset(
-      name: 'Cairo, Egypt',
-      nameArabic: 'القاهرة، مصر',
-      latitude: 30.0444,
-      longitude: 31.2357,
-    ),
-    CityPreset(
-      name: 'Jerusalem (Al-Quds)',
-      nameArabic: 'القدس الشريف',
-      latitude: 31.7683,
-      longitude: 35.2137,
-    ),
-    CityPreset(
-      name: 'Istanbul, Turkey',
-      nameArabic: 'إسطنبول، تركيا',
-      latitude: 41.0082,
-      longitude: 28.9784,
-    ),
-    CityPreset(
-      name: 'London, UK',
-      nameArabic: 'لندن، المملكة المتحدة',
-      latitude: 51.5074,
-      longitude: -0.1278,
-    ),
-    CityPreset(
-      name: 'New York, USA',
-      nameArabic: 'نيويورك، أمريكا',
-      latitude: 40.7128,
-      longitude: -74.0060,
-    ),
-    CityPreset(
-      name: 'Jakarta, Indonesia',
-      nameArabic: 'جاكرتا، إندونيسيا',
-      latitude: -6.2088,
-      longitude: 106.8456,
-    ),
-    CityPreset(
-      name: 'Kuala Lumpur, Malaysia',
-      nameArabic: 'كوالالمبور، ماليزيا',
-      latitude: 3.1390,
-      longitude: 101.6869,
-    ),
-  ];
 
   /// Checks if location services are enabled on device.
   Future<bool> isServiceEnabled() async {
@@ -134,44 +147,42 @@ class LocationService {
     return Geolocator.requestPermission();
   }
 
-  /// Attempts to fetch device coordinates via GPS.
-  /// Returns null if GPS is disabled or permission denied.
-  Future<UserLocation?> fetchCurrentGpsLocation() async {
+  /// Attempts to fetch device coordinates via GPS with structured error reporting.
+  Future<GpsResult> fetchCurrentGpsLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        return null;
+        return const GpsResult.failure(GpsError.serviceDisabled);
       }
 
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          return null;
+          return const GpsResult.failure(GpsError.permissionDenied);
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        return null;
+        return const GpsResult.failure(GpsError.permissionDeniedForever);
       }
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 10),
+          timeLimit: Duration(seconds: 12),
         ),
       );
 
-      return UserLocation(
+      final location = UserLocation.fromGps(
         latitude: position.latitude,
         longitude: position.longitude,
-        cityName: 'Current GPS Location',
-        isManual: false,
-        isConfigured: true,
       );
+
+      return GpsResult.success(location);
     } catch (e) {
       debugPrint('Error obtaining GPS coordinates: $e');
-      return null;
+      return const GpsResult.failure(GpsError.unknown);
     }
   }
 }
