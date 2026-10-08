@@ -97,6 +97,8 @@ class DatabaseQuranRepository implements QuranContentProvider {
       surahNumber: ayahRow.surahNumber,
       ayahNumberInSurah: ayahRow.ayahNumberInSurah,
       arabicText: contentRow.arabicText ?? '',
+      juz: ayahRow.juz,
+      page: ayahRow.page,
       provenance: ContentProvenance(
         sourceName: sourceRow.name,
         license: sourceRow.license,
@@ -149,6 +151,35 @@ class DatabaseQuranRepository implements QuranContentProvider {
             ),
           );
     }
+  }
+
+  Future<List<Bookmark>> getBookmarks() async {
+    final query = _db.select(_db.bookmarks)
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return query.get();
+  }
+
+  Future<void> addBookmark({
+    required String contentId,
+    String? note,
+  }) async {
+    await _db.into(_db.bookmarks).insert(
+          BookmarksCompanion.insert(
+            contentId: contentId,
+            note: Value(note),
+          ),
+        );
+  }
+
+  Future<void> removeBookmark(String contentId) async {
+    await (_db.delete(_db.bookmarks)..where((t) => t.contentId.equals(contentId))).go();
+  }
+
+  Future<bool> isBookmarked(String contentId) async {
+    final query = _db.select(_db.bookmarks)
+      ..where((t) => t.contentId.equals(contentId));
+    final result = await query.getSingleOrNull();
+    return result != null;
   }
 }
 

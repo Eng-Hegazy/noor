@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/quran/presentation/screens/quran_home_screen.dart';
+import '../../features/quran/presentation/screens/quran_reader_screen.dart';
 import '../../features/prayer/presentation/screens/prayer_home_screen.dart';
 import '../../features/adhkar/presentation/screens/adhkar_home_screen.dart';
 import '../../features/qibla/presentation/screens/qibla_home_screen.dart';
@@ -35,6 +36,21 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/quran',
       builder: (context, state) => const QuranHomeScreen(),
+      routes: [
+        GoRoute(
+          path: 'reader',
+          builder: (context, state) {
+            final surahStr = state.uri.queryParameters['surah'] ?? '1';
+            final ayahStr = state.uri.queryParameters['ayah'] ?? '1';
+            final surahNumber = int.tryParse(surahStr) ?? 1;
+            final ayahNumber = int.tryParse(ayahStr) ?? 1;
+            return QuranReaderScreen(
+              initialSurahNumber: surahNumber,
+              initialAyahNumber: ayahNumber,
+            );
+          },
+        ),
+      ],
     ),
     GoRoute(
       path: '/prayer',

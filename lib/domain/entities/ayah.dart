@@ -10,6 +10,8 @@ class Ayah {
     required this.ayahNumberInSurah,
     required this.arabicText,
     required this.provenance,
+    this.juz = 1,
+    this.page = 1,
   });
 
   final String contentId;
@@ -17,4 +19,6 @@ class Ayah {
   final int ayahNumberInSurah;
   final String arabicText;
   final ContentProvenance provenance;
+  final int juz;
+  final int page;
 }
