@@ -269,8 +269,8 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'النص القرآني برواية حفص عن عاصم وترجمة معاني القرآن الكريم معتمدان من مشروع تنزيل (tanzil.net) بموجب رخصة المشاع الإبداعي 3.0.'
-                      : 'Quran text in Hafs narration and Saheeh International translation provided by Tanzil Project (tanzil.net) under CC BY 3.0.',
+                      ? 'النص القرآني برواية حفص عن عاصم معتمد من مشروع تنزيل (tanzil.net) بموجب رخصة المشاع الإبداعي 3.0 (CC BY 3.0). وترجمة صحيح إنترناشونال منشورة إلكترونياً عبر تنزيل.'
+                      : 'Quran text in Hafs narration provided by Tanzil Project (tanzil.net) under CC BY 3.0. Saheeh International translation provided electronically via Tanzil.',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -283,7 +283,7 @@ class SettingsHomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      'English Quran Transliteration (CC BY 4.0)',
+                      'English Quran Transliteration (CC BY-SA 4.0)',
                       style: AppTypography.titleMedium(context),
                     ),
                   ],
@@ -291,8 +291,8 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'النطق اللاتيني لآيات القرآن الكريم معتمد من مشروع quran-json (برواية حفص عن عاصم، إعداد ريسان باجا برادانا) تحت رخصة المشاع الإبداعي الدولية CC BY 4.0.'
-                      : 'Quran Latin transliteration in Hafs pronunciation provided by quran-json (Risan Bagja Pradana) under Creative Commons Attribution 4.0 International (CC BY 4.0).',
+                      ? 'النطق اللاتيني لآيات القرآن الكريم مشتق من مشروع quran-json (إعداد ريسان باجا برادانا) تحت رخصة المشاع الإبداعي الدولية CC BY-SA 4.0 (بشرط المشاركة بالمثل).'
+                      : 'Quran Latin transliteration in Hafs pronunciation provided by quran-json (Risan Bagja Pradana) under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../core/providers/settings_provider.dart';
 import '../core/routing/app_router.dart';
 import '../core/theme/app_theme.dart';
@@ -10,7 +12,9 @@ import '../core/theme/app_theme.dart';
 import '../core/localization/generated/app_localizations.dart';
 
 class NoorApp extends ConsumerWidget {
-  const NoorApp({super.key});
+  const NoorApp({super.key, this.router});
+
+  final GoRouter? router;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,7 +27,7 @@ class NoorApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: settings.flutterThemeMode,
       locale: settings.locale,
-      routerConfig: appRouter,
+      routerConfig: router ?? appRouter,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

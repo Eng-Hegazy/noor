@@ -15,19 +15,27 @@ import '../../features/settings/presentation/screens/settings_home_screen.dart';
 import '../../features/settings/presentation/screens/onboarding_language_screen.dart';
 import '../navigation/app_shell.dart';
 import 'app_error_screen.dart';
+import 'onboarding_preferences.dart';
 
 /// Top-level route table for the scaffolding milestone. 'More' fans out
 /// to Qibla/Hadith/Tasbeeh/Calendar/GoodDeeds/Sharing/Settings — those
 /// don't get their own bottom-tab slots per the approved nav shell
 /// (Splash → Onboarding → Home → Qur'an → Prayer → Adhkar → More).
-final GoRouter appRouter = GoRouter(
-  initialLocation: '/onboarding',
-  errorBuilder: (context, state) => AppErrorScreen(error: state.error),
-  routes: [
-    GoRoute(
-      path: '/onboarding',
-      builder: (context, state) => const OnboardingLanguageScreen(),
-    ),
+GoRouter createAppRouter({String initialLocation = '/onboarding'}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    errorBuilder: (context, state) => AppErrorScreen(error: state.error),
+    redirect: (context, state) {
+      if (OnboardingPreferences.isCompleted && state.matchedLocation == '/onboarding') {
+        return '/home';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingLanguageScreen(),
+      ),
     ShellRoute(
       builder: (context, state, child) {
         return AppShell(
@@ -98,4 +106,7 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const SettingsHomeScreen(),
     ),
   ],
-);
+  );
+}
+
+final GoRouter appRouter = createAppRouter();

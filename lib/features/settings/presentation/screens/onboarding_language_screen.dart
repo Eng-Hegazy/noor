@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/providers/settings_provider.dart';
+import '../../../../core/routing/onboarding_preferences.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
@@ -29,9 +29,8 @@ class _OnboardingLanguageScreenState extends ConsumerState<OnboardingLanguageScr
     // 1. Update app language in provider and database
     await ref.read(appSettingsProvider.notifier).setLanguage(_selectedLanguage);
 
-    // 2. Persist onboarding completion flag in SharedPreferences
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('onboarding_completed', true);
+    // 2. Persist onboarding completion flag in SharedPreferences and memory cache
+    await OnboardingPreferences.setOnboardingCompleted(true);
 
     // 3. Navigate to Home
     if (mounted) {

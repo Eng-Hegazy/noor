@@ -157,7 +157,7 @@ class DatabaseQuranRepository implements QuranContentProvider {
                 languageCode: 'en-translit',
                 translator: 'Risan Bagja Pradana (quran-json)',
                 text: text,
-                sourceName: 'quran-json (CC BY 4.0)',
+                sourceName: 'quran-json (CC BY-SA 4.0)',
                 translationVersion: '3.1.2',
               ),
             );
