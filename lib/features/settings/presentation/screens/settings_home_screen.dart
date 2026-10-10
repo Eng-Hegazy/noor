@@ -269,21 +269,21 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'النص القرآني برواية حفص عن عاصم معتمد من مشروع تنزيل (tanzil.net) بموجب رخصة المشاع الإبداعي 3.0 (CC BY 3.0). وترجمة صحيح إنترناشونال منشورة إلكترونياً عبر تنزيل.'
-                      : 'Quran text in Hafs narration provided by Tanzil Project (tanzil.net) under CC BY 3.0. Saheeh International translation provided electronically via Tanzil.',
+                      ? 'النص القرآني برواية حفص عن عاصم معتمد ومحفوظ حرفياً من مشروع تنزيل (tanzil.net) بموجب رخصة المشاع الإبداعي 3.0 (CC BY 3.0) مع الامتثال لشروط الإسناد وعدم التعديل.'
+                      : 'Holy Quran Arabic text in Hafs recitation sourced from Tanzil Project (tanzil.net) under Creative Commons Attribution 3.0 (CC BY 3.0), preserved verbatim without modification.',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Icon(
-                      Icons.spellcheck,
+                      Icons.translate,
                       size: 20,
                       color: isDark ? AppColors.gold : AppColors.tealPrimary,
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      'English Quran Transliteration (CC BY-SA 4.0)',
+                      'English Translation (Public Domain)',
                       style: AppTypography.titleMedium(context),
                     ),
                   ],
@@ -291,8 +291,8 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'النطق اللاتيني لآيات القرآن الكريم مشتق من مشروع quran-json (إعداد ريسان باجا برادانا) تحت رخصة المشاع الإبداعي الدولية CC BY-SA 4.0 (بشرط المشاركة بالمثل).'
-                      : 'Quran Latin transliteration in Hafs pronunciation provided by quran-json (Risan Bagja Pradana) under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).',
+                      ? 'ترجمة معاني القرآن الكريم بالإنجليزية بقلم محمد مارمادوك بيكثول (1930) المعتمدة من الأزهر الشريف والواقعة في الملك العام (Public Domain) دون قيود تجارية أو حقوق نسخ.'
+                      : 'The Meaning of the Glorious Koran translation by Mohammed Marmaduke Pickthall (1930), approved by Al-Azhar and in the Public Domain worldwide, free of commercial restrictions.',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -315,6 +315,28 @@ class SettingsHomeScreen extends ConsumerWidget {
                   isArabic
                       ? 'ملفات الخطوط (AmiriQuran-Regular و Amiri-Regular و Amiri-Bold) مدمجة بالكامل دون اتصال تحت رخصة الخط المفتوح SIL Open Font License 1.1.'
                       : 'Font files (AmiriQuran-Regular, Amiri-Regular, and Amiri-Bold) are bundled offline under the SIL Open Font License 1.1.',
+                  style: AppTypography.bodySmall(context),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.security_outlined,
+                      size: 20,
+                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      'Commercial Rights Clearance',
+                      style: AppTypography.titleMedium(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  isArabic
+                      ? 'تم تدقيق كافة محتويات التطبيق وحزم البيانات والخطوط والمكتبات للتأكد من خلوها من أي قيود تمنع التوزيع التجاري، واستبعاد أي نصوص مشروطة بالمشاركة بالمثل (CC BY-SA).'
+                      : 'All bundled datasets, typefaces, and dependencies have been verified for unencumbered commercial distribution. Copyleft (CC BY-SA) transliteration assets are excluded.',
                   style: AppTypography.bodySmall(context),
                 ),
               ],

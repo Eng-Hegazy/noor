@@ -44,16 +44,17 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   Timer? _scrollDebounceTimer;
   List<Ayah> _ayahs = [];
   Map<int, String> _translations = {};
-  Map<int, String> _transliterations = {};
   db.Surah? _surahMetadata;
   db.Surah? _prevSurahMetadata;
   db.Surah? _nextSurahMetadata;
   bool _isLoading = true;
   String? _errorMessage;
-  bool _showTranslation = false;
-  bool _showTransliteration = false;
+  bool? _showTranslationOverride;
   bool _showArabicInEnglishMode = true;
   double _fontSize = 24.0;
+
+  bool _resolvedShowTranslation(bool isArabic) =>
+      _showTranslationOverride ?? !isArabic;
 
   static const String _basmalaUthmani = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
 
@@ -128,19 +129,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         }
       }
 
-      // Load Latin transliterations for this surah
-      final translitList = await repo.getTransliterationsForSurah(surahNumber);
-      final translitMap = <int, String>{};
-      for (final t in translitList) {
-        final parts = t.contentId.split(':');
-        if (parts.length >= 3) {
-          final aNum = int.tryParse(parts[2]);
-          if (aNum != null) {
-            translitMap[aNum] = t.text;
-          }
-        }
-      }
-
       // Save last read position in SQLite and notify listeners
       await ref.read(lastReadAyahProvider.notifier).saveLastRead(
         surahNumber: surahNumber,
@@ -152,7 +140,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           _currentSurahNumber = surahNumber;
           _ayahs = ayahs;
           _translations = transMap;
-          _transliterations = translitMap;
           _surahMetadata = metadata;
           _prevSurahMetadata = prev;
           _nextSurahMetadata = next;
@@ -352,31 +339,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         }
                       },
                     ),
-                    if (_transliterations[ayah.ayahNumberInSurah] != null)
-                      ListTile(
-                        leading: Icon(
-                          Icons.spellcheck,
-                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                        ),
-                        title: Text(isArabic ? 'نسخ النطق بالحروف اللاتينية' : 'Copy Transliteration'),
-                        onTap: () async {
-                          final text = _transliterations[ayah.ayahNumberInSurah]!;
-                          await Clipboard.setData(ClipboardData(text: text));
-                          if (context.mounted) {
-                            Navigator.pop(sheetContext);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  isArabic
-                                      ? 'تم نسخ النطق اللاتيني إلى الحافظة'
-                                      : 'Transliteration copied to clipboard',
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                      ),
                     if (_translations[ayah.ayahNumberInSurah] != null)
                       ListTile(
                         leading: Icon(
@@ -462,6 +424,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showTranslation = _resolvedShowTranslation(isArabic);
 
     final surahTitle = _surahMetadata != null
         ? (isArabic
@@ -497,31 +460,17 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         ),
         actions: [
           if (isArabic) ...[
-            // Arabic mode: Toggle Latin transliteration
-            IconButton(
-              icon: Icon(
-                _showTransliteration ? Icons.spellcheck : Icons.spellcheck_outlined,
-                color: _showTransliteration ? AppColors.gold : null,
-                size: 20,
-              ),
-              tooltip: 'نطق الحروف اللاتينية (Transliteration)',
-              onPressed: () {
-                setState(() {
-                  _showTransliteration = !_showTransliteration;
-                });
-              },
-            ),
             // Arabic mode: Toggle English translation
             IconButton(
               icon: Icon(
-                _showTranslation ? Icons.translate : Icons.translate_outlined,
-                color: _showTranslation ? AppColors.gold : null,
+                showTranslation ? Icons.translate : Icons.translate_outlined,
+                color: showTranslation ? AppColors.gold : null,
                 size: 20,
               ),
               tooltip: 'ترجمة المعاني بالإنجليزية',
               onPressed: () {
                 setState(() {
-                  _showTranslation = !_showTranslation;
+                  _showTranslationOverride = !showTranslation;
                 });
               },
             ),
@@ -543,14 +492,14 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
             // English mode: Toggle Translation (Meaning)
             IconButton(
               icon: Icon(
-                _showTranslation ? Icons.translate : Icons.translate_outlined,
-                color: _showTranslation ? AppColors.gold : null,
+                showTranslation ? Icons.translate : Icons.translate_outlined,
+                color: showTranslation ? AppColors.gold : null,
                 size: 20,
               ),
               tooltip: 'Toggle Meaning / Translation',
               onPressed: () {
                 setState(() {
-                  _showTranslation = !_showTranslation;
+                  _showTranslationOverride = !showTranslation;
                 });
               },
             ),
@@ -572,11 +521,16 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     child: Text(_errorMessage!, textAlign: TextAlign.center),
                   ),
                 )
-              : _buildReaderBody(context, isArabic, isDark),
+              : _buildReaderBody(context, isArabic, isDark, showTranslation),
     );
   }
 
-  Widget _buildReaderBody(BuildContext context, bool isArabic, bool isDark) {
+  Widget _buildReaderBody(
+    BuildContext context,
+    bool isArabic,
+    bool isDark,
+    bool showTranslation,
+  ) {
     final bookmarks = ref.watch(bookmarksProvider);
     final bookmarkedContentIds =
         bookmarks.map((b) => b.contentId).toSet();
@@ -609,7 +563,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final bool isPageBoundary = previousAyah != null && ayah.page != previousAyah.page;
         final displayText = _getDisplayArabicText(ayah);
         final translation = _translations[ayah.ayahNumberInSurah];
-        final transliteration = _transliterations[ayah.ayahNumberInSurah] ?? '';
 
         return Column(
           key: _ayahKeys.putIfAbsent(ayah.ayahNumberInSurah, () => GlobalKey()),
@@ -683,31 +636,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                             textDirection: TextDirection.rtl,
                           ),
 
-                          // Optional Latin Transliteration in Arabic mode
-                          if (_showTransliteration && transliteration.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                transliteration,
-                                style: TextStyle(
-                                  fontSize: (_fontSize * 0.65).clamp(13.0, 20.0),
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.5,
-                                  color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                                ),
-                                textDirection: TextDirection.ltr,
-                                textAlign: TextAlign.left,
-                              ),
-                            ),
-                          ],
-
                           // Optional Translation in Arabic mode
-                          if (_showTranslation && translation != null && translation.isNotEmpty) ...[
+                          if (showTranslation && translation != null && translation.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
                               translation,
@@ -725,8 +655,50 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 1. PRIMARY: English Latin Transliteration
-                          if (transliteration.isNotEmpty)
+                          // 1. Arabic Uthmani Quran verse in English mode
+                          if (_showArabicInEnglishMode || !showTranslation) ...[
+                            Text.rich(
+                              TextSpan(
+                                style: AppTypography.quranVerse(context, fontSize: _fontSize * 0.92).copyWith(
+                                  fontFamily: 'AmiriQuran',
+                                  height: 2.2,
+                                ),
+                                children: [
+                                  TextSpan(text: displayText),
+                                  const TextSpan(text: ' '),
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (isBookmarked) ...[
+                                            const Icon(
+                                              Icons.bookmark,
+                                              color: AppColors.gold,
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 4),
+                                          ],
+                                          AyahRosette(
+                                            ayahNumber: ayah.ayahNumberInSurah,
+                                            size: 24,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.right,
+                              textDirection: TextDirection.rtl,
+                            ),
+                          ],
+
+                          // 2. English Translation (Pickthall 1930, Public Domain)
+                          if (showTranslation && translation != null && translation.isNotEmpty) ...[
+                            if (_showArabicInEnglishMode) const SizedBox(height: 10),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -740,7 +712,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (isBookmarked) ...[
+                                      if (isBookmarked && !_showArabicInEnglishMode) ...[
                                         const Icon(Icons.bookmark, color: AppColors.gold, size: 14),
                                         const SizedBox(width: 3),
                                       ],
@@ -757,11 +729,11 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                 ),
                                 Expanded(
                                   child: Text(
-                                    transliteration,
-                                    style: TextStyle(
-                                      fontSize: (_fontSize * 0.72).clamp(15.0, 24.0),
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.6,
+                                    translation,
+                                    style: AppTypography.translation(context).copyWith(
+                                      fontSize: (_fontSize * 0.65).clamp(13.0, 20.0),
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.5,
                                       color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                                     ),
                                     textDirection: TextDirection.ltr,
@@ -769,52 +741,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                   ),
                                 ),
                               ],
-                            ),
-
-                          // 2. Arabic Uthmani Quran verse in English mode (or when transliteration is unavailable)
-                          if (_showArabicInEnglishMode || transliteration.isEmpty) ...[
-                            if (transliteration.isNotEmpty) const SizedBox(height: 10),
-                            Text.rich(
-                              TextSpan(
-                                style: AppTypography.quranVerse(context, fontSize: _fontSize * 0.92).copyWith(
-                                  fontFamily: 'AmiriQuran',
-                                  height: 2.2,
-                                ),
-                                children: [
-                                  TextSpan(text: displayText),
-                                  const TextSpan(text: ' '),
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                      child: AyahRosette(
-                                        ayahNumber: ayah.ayahNumberInSurah,
-                                        size: 24,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              textAlign: TextAlign.right,
-                              textDirection: TextDirection.rtl,
-                            ),
-                          ],
-
-                          // 3. Optional Meaning / Translation in English mode
-                          if (_showTranslation && translation != null && translation.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(left: 32),
-                              child: Text(
-                                translation,
-                                style: AppTypography.translation(context).copyWith(
-                                  fontSize: (_fontSize * 0.58).clamp(12.0, 18.0),
-                                  fontStyle: FontStyle.italic,
-                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                ),
-                                textDirection: TextDirection.ltr,
-                                textAlign: TextAlign.left,
-                              ),
                             ),
                           ],
                         ],

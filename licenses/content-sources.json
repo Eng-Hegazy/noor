@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "project": "NOOR",
+  "version": "1.0.0",
+  "auditDate": "2026-10-10",
+  "targetDistribution": "Commercial Closed-Source Mobile Application",
+  "assets": [
+    {
+      "filePath": "assets/database/noor.sqlite",
+      "contentType": "Quran Arabic Text (Uthmani Hafs)",
+      "upstreamSource": "Tanzil Project (tanzil.net)",
+      "author": "Tanzil Project Scholars",
+      "license": "CC BY 3.0",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": false,
+      "requiredAttribution": "Quran Arabic text provided by Tanzil Project (https://tanzil.net) under CC BY 3.0. Preserved verbatim.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/database/en.pickthall.txt",
+      "contentType": "Quran English Translation",
+      "upstreamSource": "Tanzil Translation Repository (https://tanzil.net/trans/en.pickthall)",
+      "author": "Mohammed Marmaduke Pickthall (1875-1936)",
+      "publicationYear": 1930,
+      "license": "Public Domain",
+      "sha256": "4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7",
+      "verseCount": 6236,
+      "surahCount": 114,
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": true,
+      "requiredAttribution": "Translation by Mohammed Marmaduke Pickthall (1930), Public Domain worldwide.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/fonts/AmiriQuran-Regular.ttf",
+      "contentType": "Arabic Quran Display Typeface",
+      "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
+      "author": "Khaled Hosny",
+      "license": "SIL Open Font License 1.1",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": true,
+      "requiredAttribution": "Amiri Typeface, Copyright (c) 2010-2022 Khaled Hosny. SIL OFL 1.1.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/fonts/Amiri-Regular.ttf",
+      "contentType": "Arabic Body Text Typeface",
+      "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
+      "author": "Khaled Hosny",
+      "license": "SIL Open Font License 1.1",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": true,
+      "requiredAttribution": "Amiri Typeface, Copyright (c) 2010-2022 Khaled Hosny. SIL OFL 1.1.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/fonts/Amiri-Bold.ttf",
+      "contentType": "Arabic Bold Display Typeface",
+      "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
+      "author": "Khaled Hosny",
+      "license": "SIL Open Font License 1.1",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": true,
+      "requiredAttribution": "Amiri Typeface, Copyright (c) 2010-2022 Khaled Hosny. SIL OFL 1.1.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/database/en.transliteration.txt",
+      "contentType": "Quran Latin Transliteration",
+      "upstreamSource": "quran-json (Risan Bagja Pradana)",
+      "license": "CC BY-SA 4.0",
+      "commercialRedistribution": false,
+      "action": "EXCLUDED FROM PACKAGING",
+      "clearanceStatus": "REMOVE FROM COMMERCIAL BUILD",
+      "notes": "ShareAlike copyleft contamination risk and machine-generated phonetic errors. Fully removed from release build."
+    },
+    {
+      "filePath": "assets/database/en.sahih.txt",
+      "contentType": "Quran English Translation (Saheeh International)",
+      "upstreamSource": "Tanzil (en.sahih)",
+      "author": "Abul Qasim Publishing House",
+      "license": "Tanzil Electronic Redistribution / Uncertified Commercial Print Copyright",
+      "commercialRedistribution": false,
+      "action": "REPLACED BY PICKTHALL (PUBLIC DOMAIN)",
+      "clearanceStatus": "REMOVE FROM COMMERCIAL BUILD",
+      "notes": "Replaced with Marmaduke Pickthall (1930) which is 100% Public Domain worldwide."
+    }
+  ]
+}

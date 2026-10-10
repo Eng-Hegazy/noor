@@ -114,7 +114,7 @@ class _OnboardingLanguageScreenState extends ConsumerState<OnboardingLanguageScr
                   Text(
                     isArabic
                         ? 'تطبيقك الهادئ لتلاوة القرآن الكريم، مواقيت الصلاة الدقيقة، واتجاه القبلة'
-                        : 'Your tranquil companion for Quran transliteration, accurate prayer times & Qibla',
+                        : 'Your tranquil companion for Quran recitation & translation, accurate prayer times & Qibla',
                     style: AppTypography.bodySmall(context).copyWith(
                       color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                       height: 1.5,
@@ -149,8 +149,8 @@ class _OnboardingLanguageScreenState extends ConsumerState<OnboardingLanguageScr
                   // --- PREMIUM LANGUAGE CARD 2: ENGLISH ---
                   _buildLanguageCard(
                     title: 'English',
-                    subtitle: 'Quran Transliteration, Prayer Times, Qibla & Adhkar',
-                    tag: 'With Transliteration',
+                    subtitle: 'Holy Quran Translation, Prayer Times, Qibla & Adhkar',
+                    tag: 'English Translation',
                     langCode: 'en',
                     isSelected: _selectedLanguage == 'en',
                     isDark: isDark,

@@ -94,7 +94,7 @@ class DatabaseQuranRepository implements QuranContentProvider {
     final map = <int, List<TranslationText>>{};
     final byContentId = <String, String>{};
     try {
-      final content = await rootBundle.loadString('assets/database/en.sahih.txt');
+      final content = await rootBundle.loadString('assets/database/en.pickthall.txt');
       final lines = content.split('\n');
       for (final line in lines) {
         final trimmed = line.trim();
@@ -111,9 +111,9 @@ class DatabaseQuranRepository implements QuranContentProvider {
               TranslationText(
                 contentId: contentId,
                 languageCode: 'en',
-                translator: 'Saheeh International',
+                translator: 'Mohammed Marmaduke Pickthall',
                 text: text,
-                sourceName: 'Tanzil Project (tanzil.net)',
+                sourceName: 'Tanzil Project (tanzil.net) - Public Domain (1930)',
                 translationVersion: '1.0',
               ),
             );
@@ -129,47 +129,8 @@ class DatabaseQuranRepository implements QuranContentProvider {
   }
 
   Future<void> _ensureTransliterationLoaded() async {
-    if (_cachedTransliterations != null) return;
-    if (_isTest) {
-      _cachedTransliterations = {};
-      _allTransliterationsByContentId = {};
-      return;
-    }
-    final map = <int, List<TranslationText>>{};
-    final byContentId = <String, String>{};
-    try {
-      final content = await rootBundle.loadString('assets/database/en.transliteration.txt');
-      final lines = content.split('\n');
-      for (final line in lines) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-        final parts = trimmed.split('|');
-        if (parts.length >= 3) {
-          final sNum = int.tryParse(parts[0]);
-          final aNum = int.tryParse(parts[1]);
-          final text = parts.sublist(2).join('|');
-          if (sNum != null && aNum != null) {
-            final contentId = 'quran:$sNum:$aNum';
-            byContentId[contentId] = text;
-            map.putIfAbsent(sNum, () => []).add(
-              TranslationText(
-                contentId: contentId,
-                languageCode: 'en-translit',
-                translator: 'Risan Bagja Pradana (quran-json)',
-                text: text,
-                sourceName: 'quran-json (CC BY-SA 4.0)',
-                translationVersion: '3.1.2',
-              ),
-            );
-          }
-        }
-      }
-      _cachedTransliterations = map;
-      _allTransliterationsByContentId = byContentId;
-    } catch (_) {
-      _cachedTransliterations = {};
-      _allTransliterationsByContentId = {};
-    }
+    _cachedTransliterations ??= {};
+    _allTransliterationsByContentId ??= {};
   }
 
   @override
@@ -326,7 +287,7 @@ class DatabaseQuranRepository implements QuranContentProvider {
     return result != null;
   }
 
-  /// Searches for Ayahs matching Arabic text, Latin transliteration, or English translation.
+  /// Searches for Ayahs matching Arabic text or English translation.
   Future<List<Ayah>> searchAyahs(String query) async {
     final clean = query.trim();
     if (clean.isEmpty) return [];
@@ -336,19 +297,9 @@ class DatabaseQuranRepository implements QuranContentProvider {
     final matchingContentIds = <String>{};
 
     if (hasLatin) {
-      await _ensureTransliterationLoaded();
       await _ensureTranslationLoaded();
 
-      if (_allTransliterationsByContentId != null) {
-        for (final entry in _allTransliterationsByContentId!.entries) {
-          if (entry.value.toLowerCase().contains(lowerClean)) {
-            matchingContentIds.add(entry.key);
-            if (matchingContentIds.length >= 60) break;
-          }
-        }
-      }
-
-      if (_allTranslationsByContentId != null && matchingContentIds.length < 60) {
+      if (_allTranslationsByContentId != null) {
         for (final entry in _allTranslationsByContentId!.entries) {
           if (entry.value.toLowerCase().contains(lowerClean)) {
             matchingContentIds.add(entry.key);

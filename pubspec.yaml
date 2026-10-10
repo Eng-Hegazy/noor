@@ -69,8 +69,7 @@ flutter:
   assets:
     - assets/database/noor.sqlite
     - assets/database/manifest.json
-    - assets/database/en.sahih.txt
-    - assets/database/en.transliteration.txt
+    - assets/database/en.pickthall.txt
     - assets/fonts/
 
   fonts:
