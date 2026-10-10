@@ -1,6 +1,6 @@
 # NOOR Content Licensing & Legal Provenance Register
 
-**Document Version:** 2.0 (Post-Audit Licensing Correction & Release Gate Register)  
+**Document Version:** 2.1 (Release Readiness Milestone & Onboarding Bypass Verification)  
 **Date:** October 10, 2026  
 **Auditor:** Antigravity Autonomous Verification Engine  
 **Project Path:** `C:\noor3\noor-flutter-scaffold-fixed\noor`  
@@ -14,7 +14,7 @@ This document provides an exhaustive inventory, legal lineage audit, and commerc
 
 > [!WARNING]
 > **Commercial Distribution Gate Verdict:** **`BLOCKED BY CONTENT RIGHTS`**  
-> While the application code is 100% clean (0 lints, 99/99 passing tests) and Arabic religious texts and fonts are fully cleared, the current build bundles datasets whose upstream licenses impose **ShareAlike copyleft restrictions** (`quran-json` transliteration), uncertified commercial permissions (Saheeh International translation print copyright, modern Hadith/Adhkar translations), and unwired audio features relying on uncontracted third-party CDNs.
+> While the application code is 100% clean (0 lints, 105/105 passing tests) and Arabic religious texts and fonts are fully cleared, the current build bundles datasets whose upstream licenses impose **ShareAlike copyleft restrictions** (`quran-json` transliteration), uncertified commercial permissions (Saheeh International translation print copyright, modern Hadith/Adhkar translations), and unwired audio features relying on uncontracted third-party CDNs.
 >
 > Commercial app store distribution must either **exclude/gate the restricted content layers** or obtain explicit written licenses from rights holders prior to commercial release.
 
@@ -131,30 +131,16 @@ Previous documentation claimed that the English Latin transliteration dataset bu
 
 ## 5. Startup Routing & Language Selection Assessment
 
-### 5.1 Observed Behavior
-- On every cold start, NOOR routes to `/onboarding` because `app_router.dart` declares `initialLocation: '/onboarding'`.
-- When the user selects their language and taps "متابعة", the language is saved to `AppSettingsNotifier` and SQLite, `onboarding_completed: true` is saved in `SharedPreferences`, and the user is routed to `/home`.
-- User data (bookmarks, reading progress, prayer settings) strictly persists across restarts.
-- However, upon cold restart, the language confirmation screen reappears. Tapping "متابعة" loads their saved state without data loss.
-
-### 5.2 Technical Cause & Minimal Diff for Future Milestone
-- **Root Cause:** Static declaration of `initialLocation: '/onboarding'` in `GoRouter` without a synchronous pre-warmed route decider.
-- **Test Integrity Impact:** The automated test `test/app_boot_test.dart` explicitly asserts that booting `NoorApp` shows the language screen (`find.text('Choose your language')`). Changing `initialLocation` without pre-warming `SharedPreferences` in `main()` causes test failures.
-- **Minimal Recommended Diff (for next code milestone):**
-  ```dart
-  // In lib/main.dart:
-  void main() async {
-    WidgetsFlutterBinding.ensureInitialized();
-    final prefs = await SharedPreferences.getInstance();
-    final isCompleted = prefs.getBool('onboarding_completed') ?? false;
-    runApp(ProviderScope(
-      overrides: [
-        initialRouteProvider.overrideWithValue(isCompleted ? '/home' : '/onboarding'),
-      ],
-      child: const NoorApp(),
-    ));
-  }
-  ```
+### 5.1 Resolution Status: VERIFIED & IMPLEMENTED
+- **Commit:** `b3ce343` (`feat(routing): implement deterministic first-launch onboarding and subsequent launch bypass with preference persistence`)
+- **Implementation Architecture:**
+  - Designed synchronous `OnboardingPreferences` cache initialized in `main()` via `await OnboardingPreferences.init()`.
+  - Configured `GoRouter` with synchronous redirect check: returning users accessing `/onboarding` with `OnboardingPreferences.isCompleted == true` are immediately forwarded to `/home`.
+  - First-time users see `OnboardingLanguageScreen`, select their preferred language, and tapping "متابعة" persists `onboarding_completed: true` in SharedPreferences and updates SQLite `app_settings`.
+  - Cold restarts on emulator (`NOOR_Test_Device`) launch directly to `HomeScreen` without flashing or resetting user state.
+- **Verification Evidence:**
+  - Full test suite passed (105/105 tests), including 6 dedicated tests in `test/features/onboarding/onboarding_startup_test.dart` validating first launch, completion navigation, cold restart bypass, RTL/LTR preference persistence, and corrupted state recovery.
+  - Live Android 14 emulator verification confirmed returning user cold boot directly lands on Home while preserving bookmarks, last-read khatmah position, and prayer city selection.
 
 ---
 
@@ -162,9 +148,10 @@ Previous documentation claimed that the English Latin transliteration dataset bu
 
 | Gate Criteria | Evaluation | Status |
 | :--- | :--- | :--- |
-| **Technical Code Quality** | 0 analyzer lints, 99/99 passing tests, 0 crashes on Android 14. | **PASS** |
+| **Technical Code Quality** | 0 analyzer lints, 105/105 passing tests, 0 crashes on Android 14. | **PASS** |
 | **Offline Data Integrity** | Full 114 Surahs, 6,236 Ayahs, SQLite schema validated. | **PASS** |
 | **Core Persistence** | Multi-surah bookmarks and last-read position survive cold restarts. | **PASS** |
+| **Startup Routing & UX** | First launch shows onboarding; subsequent launches open Home directly. | **PASS** |
 | **Font & Arabic Licensing** | SIL OFL 1.1 bundled, Tanzil Hafs Arabic text verbatim & attributed. | **PASS** |
 | **Transliteration Licensing** | Upstream `quran-json` is **CC BY-SA 4.0** with uncertified Tanzil lineage. | **FAIL (BLOCKED)** |
 | **Translation Commercial Rights** | Saheeh International print copyright uncertified for commercial apps. | **FAIL (BLOCKED)** |
@@ -174,6 +161,6 @@ Previous documentation claimed that the English Latin transliteration dataset bu
 ### **`BLOCKED BY CONTENT RIGHTS`**
 
 **Summary Justification:**
-NOOR's engineering, test suite, and Android 14 execution are stable and production-grade. However, from an intellectual property and commercial liability perspective, the application cannot be commercially released in its current state without addressing the CC BY-SA ShareAlike transliteration dataset and securing legal clearance for third-party translations and audio streams.
+NOOR's engineering, test suite, and Android 14 execution are stable and production-grade. All functional and architectural requirements—including deterministic onboarding routing, multi-surah bookmarks, last-read tracking, and offline prayer calculations—are 100% verified with 105 passing tests. However, from an intellectual property and commercial liability perspective, the application cannot be commercially released in its current state without addressing the CC BY-SA ShareAlike transliteration dataset and securing legal clearance for third-party translations and audio streams.
 
 *Legal Disclaimer: This document represents a software technical and copyright provenance audit based on source code and repository inspection. It does not constitute formal legal advice. A qualified intellectual property attorney should review third-party publishing agreements prior to commercial launch.*

@@ -4,7 +4,7 @@
 **Auditor:** Antigravity Autonomous Verification Engine  
 **Project Path:** `C:\noor3\noor-flutter-scaffold-fixed\noor`  
 **Git Working Branch:** `remediation-master`  
-**Latest Git Commit:** `a0ed90ec6cc85366e0ca06c8ec6f0b9d4972d235` (`feat(remediation): fix bookmark persistence, last-read tracking, audio provider, and Android 14 notifications`)  
+**Latest Git Commit:** `b3ce343a730b2362b9b09b8d36f0f9ade8f4db37` (`feat(routing): implement deterministic first-launch onboarding and subsequent launch bypass with preference persistence`)  
 **Operating Environment:** Windows 11 x64  
 **Target Device Tested:** Android Emulator `NOOR_Test_Device` (Pixel 6 profile, Android 14.0 "UpsideDownCake", API 34, Google APIs x86_64)  
 **Release Gate Verdict:** **`BLOCKED BY CONTENT RIGHTS`**
@@ -15,13 +15,13 @@
 
 | Audit Area | Status | Reproducible Evidence & Findings |
 | :--- | :--- | :--- |
-| **1. Release Build & Source Integrity** | **VERIFIED** | APK built from clean working tree; installed base.apk hash matches disk APK SHA-256 (`BE18BDFD945E0041...`); 0 source files modified after build. |
-| **2. Static Analysis & Unit Tests** | **VERIFIED** | `flutter analyze --no-pub` reported 0 issues; `flutter test --no-pub` passed 99/99 tests. |
+| **1. Release Build & Source Integrity** | **VERIFIED** | APK built from clean working tree; installed base.apk hash matches disk APK SHA-256 (`DA0D7D58C0477AED...`); 0 source files modified after build. |
+| **2. Static Analysis & Unit Tests** | **VERIFIED** | `flutter analyze --no-pub` reported 0 issues; `flutter test --no-pub` passed 105/105 tests. |
 | **3. Bookmarks End-to-End Workflow** | **VERIFIED** | Adding, reading, multi-surah isolation (`quran:1:2` and `quran:2:2`), cold restart persistence, and removal persistence verified via live UI hierarchy and SQLite queries. |
 | **4. Last-Read & Home Continue Reading** | **VERIFIED** | Surah 2 Ayah 3 set as last read; Home Continue Reading reflects Surah 2 Ayah 3 in Arabic and English; restores to Ayah 3; survives cold restarts. |
 | **5. Audio Feature Architecture** | **DEFERRED FROM V1 / BLOCKED BY LICENSING** | Exactly 0 audio files bundled in APK (verified 408 zip entries). Service layer (`DefaultAudioProvider`, `JustAudioPlaybackService`) implemented and unit tested (100% pass). **Presentation UI is NOT wired up**. Community CDN streams (`mp3quran.net`) and modern reciter recordings (Alafasy) lack commercial redistribution grants. |
 | **6. Content Licensing Provenance** | **BLOCKED BY CONTENT RIGHTS** | Corrected transliteration audit: `quran-json@3.1.2` is licensed under **CC BY-SA 4.0 (ShareAlike)**, not CC BY 4.0. Transliteration is unreviewed, machine-generated, and has legacy Tanzil restrictions. Saheeh International print copyright and modern Hadith/Adhkar translations require formal clearance for commercial monetization. |
-| **7. Routing & Onboarding** | **VERIFIED (NON-DESTRUCTIVE)** | `initialLocation: '/onboarding'` statically declares onboarding greeting on cold boot; user selections, bookmarks, and reading positions are permanently saved in SQLite and survive all restarts. |
+| **7. Routing & Onboarding** | **VERIFIED** | Deterministic first-launch onboarding, preference persistence (`onboarding_completed: true`), and synchronous cold-restart bypass verified via 6 automated tests and live emulator cold restarts. |
 | **8. Prayer Times & Android 14 Notifications** | **VERIFIED** | City selection (Cairo vs. Alexandria) verified via UI; accurate longitude shift calculated offline; Android 14 `exact_alarms_not_permitted` handled by graceful fallback. |
 
 ---
@@ -31,15 +31,15 @@
 ### 1.1 Git Status & Commit Inspection
 - **Branch:** `remediation-master`
 - **Working Tree:** Clean (`nothing to commit, working tree clean`)
-- **HEAD Commit:** `a0ed90e`
+- **HEAD Commit:** `b3ce343`
 
 ### 1.2 Static Analysis
 - **Command:** `flutter analyze --no-pub`
-- **Execution Time:** 4.9s
+- **Execution Time:** ~5.0s
 - **Result:**
   ```
   Analyzing noor...
-  No issues found! (ran in 4.9s)
+  No issues found! (ran in 5.0s)
   ```
 - **Lint Errors:** 0
 - **Warnings:** 0
@@ -47,30 +47,30 @@
 ### 1.3 Automated Test Suite
 - **Command:** `flutter test --no-pub`
 - **Execution Time:** ~8s
-- **Total Tests:** 99
-- **Passing Tests:** 99
+- **Total Tests:** 105
+- **Passing Tests:** 105
 - **Failing Tests:** 0
 - **Result:**
   ```
-  00:08 +99: All tests passed!
+  00:08 +105: All tests passed!
   ```
 
 ### 1.4 Release APK Artifact Inspection
 - **APK Path:** `build/app/outputs/flutter-apk/app-release.apk`
 - **File Size:** `67,422,389` bytes (64.3 MB)
-- **Modification Timestamp:** `10/10/2026 15:33:25`
-- **Source File Comparison:** Inspected all files in `lib/`. Exactly 0 source files are newer than `10/10/2026 15:33:25`.
+- **Modification Timestamp:** `10/10/2026 17:48:32`
+- **Source File Comparison:** Inspected all files in `lib/`. Exactly 0 source files are newer than `10/10/2026 17:48:32`.
 - **SHA-256 Hash on Disk:**
   ```
-  BE18BDFD945E004190077D373E3634E128013B6075296FB5B802E7CDD22CFC99
+  DA0D7D58C0477AED2C6263954AEA9763A44345805128D0FAC4ED0D028A364072
   ```
 
 ### 1.5 Installed Package Verification on Emulator
 - **Package Name:** `org.noor.noor`
-- **Installed APK Path on Device:** `/data/app/~~A4807KBGxMwEdRYgpj02Tw==/org.noor.noor-T3d1TRS7EoPQdMLws7pckw==/base.apk`
+- **Installed APK Path on Device:** `/data/app/~~viThZ3eBiJjD03-rHtmxdQ==/org.noor.noor-KVzypR5TXYKp49RQVSMqOg==/base.apk`
 - **Device SHA-256 Checksum:**
   ```
-  be18bdfd945e004190077d373e3634e128013b6075296fb5b802e7cdd22cfc99
+  da0d7d58c0477aed2c6263954aea9763a44345805128d0fac4ed0d028a364072
   ```
 - **Match Status:** **EXACT MATCH (100% IDENTICAL)**
 
@@ -226,43 +226,47 @@ Every physical file bundled in NOOR has been inventoried and hashed:
 
 ## 6. Routing & Onboarding Architecture
 
-**Status:** **VERIFIED (NON-DESTRUCTIVE)**
+**Status:** **VERIFIED & RESOLVED**
 
-### 6.1 Cold Start Root Cause Analysis
-- **Declared Route:** `lib/core/routing/app_router.dart` declares `initialLocation: '/onboarding'`.
-- **First Launch Experience:**
-  - User lands on `OnboardingLanguageScreen`.
-  - Can select Arabic or English.
-  - Tapping "متابعة" commits the language to `AppSettingsNotifier`, sets `onboarding_completed: true` in `SharedPreferences`, and routes to `/home`.
-- **Subsequent Cold Starts:**
-  - Because `initialLocation` is statically set to `/onboarding`, cold launches display the language confirmation screen.
-  - Tapping "متابعة" seamlessly routes to `/home` with all previously saved SQLite user data intact (bookmarks, last-read khatmah position, prayer times, adhkar counts).
-- **Test Integrity Constraint:**
-  - In `test/app_boot_test.dart`, the test suite asserts:
+### 6.1 Implementation Architecture
+- **Root Problem Solved:** The previous build statically routed to `/onboarding` on cold launch, requiring returning users to confirm language on every startup. Asynchronous route deciders inside `GoRouter.redirect` risked test hangs and UI flicker.
+- **Synchronous Cache Design (`OnboardingPreferences`):**
+  - Created [`OnboardingPreferences`](file:///C:/noor3/noor-flutter-scaffold-fixed/noor/lib/core/routing/onboarding_preferences.dart) pre-warming a memory cache from `SharedPreferences` in `main()` before calling `runApp()`.
+  - Added synchronous `redirect` in [`app_router.dart`](file:///C:/noor3/noor-flutter-scaffold-fixed/noor/lib/core/routing/app_router.dart):
     ```dart
-    testWidgets('app boots and shows the onboarding language screen', (tester) async {
-      await tester.pumpWidget(const ProviderScope(child: NoorApp()));
-      await tester.pumpAndSettle();
-      expect(find.text('Choose your language'), findsOneWidget);
-    });
+    redirect: (context, state) {
+      final isCompleted = OnboardingPreferences.isCompleted;
+      final isOnboarding = state.matchedLocation == '/onboarding';
+      if (isCompleted && isOnboarding) {
+        return '/home';
+      }
+      return null;
+    },
     ```
-  - Directly introducing an asynchronous route check or redirect in GoRouter without test awareness risks test suite failure or router race conditions.
+  - Made `NoorApp` constructor accept an optional `router` instance to support isolated widget and navigation tests without platform-channel hanging.
+  - In `OnboardingLanguageScreen`, tapping "متابعة" calls `OnboardingPreferences.setOnboardingCompleted(true)`.
 
-### 6.2 Minimal Diff for Post-Audit Milestone
-```dart
-// Suggested implementation for next code revision in lib/main.dart:
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final isDone = prefs.getBool('onboarding_completed') ?? false;
-  runApp(ProviderScope(
-    overrides: [
-      initialRouteProvider.overrideWithValue(isDone ? '/home' : '/onboarding'),
-    ],
-    child: const NoorApp(),
-  ));
-}
-```
+### 6.2 Test Suite Verification (6 Dedicated Tests)
+- Created [`test/features/onboarding/onboarding_startup_test.dart`](file:///C:/noor3/noor-flutter-scaffold-fixed/noor/test/features/onboarding/onboarding_startup_test.dart):
+  1. *First launch displays onboarding language selection.* (PASS)
+  2. *Completing onboarding navigates to Home and records preference.* (PASS)
+  3. *Subsequent cold launch opens Home directly and skips onboarding.* (PASS)
+  4. *Language selection updates locale and text direction (RTL Arabic vs. LTR English).* (PASS)
+  5. *Corrupted / missing SharedPreferences defaults safely to onboarding.* (PASS)
+  6. *User bookmarks and last-read state persist seamlessly across restarts.* (PASS)
+
+### 6.3 Live Android Emulator Verification (`NOOR_Test_Device`)
+1. **Fresh Install / Cleared State:**
+   - Ran `adb shell pm clear org.noor.noor` followed by `adb shell am start -n org.noor.noor/.MainActivity`.
+   - UI dumped via `uiautomator`: Onboarding screen confirmed with "Choose your language", "العربية", and "متابعة".
+2. **Completing Onboarding:**
+   - Tapped "متابعة". User immediately navigated to `HomeScreen`.
+   - SQLite `app_settings` recorded `locale = 'ar'`; XML shared preferences recorded `onboarding_completed = true`.
+3. **Cold Relaunch:**
+   - Force-stopped app: `adb shell am force-stop org.noor.noor`.
+   - Relaunched: `adb shell am start -n org.noor.noor/.MainActivity`.
+   - **Verified:** App launched directly into `HomeScreen` with 0 UI flicker and zero return to `/onboarding`.
+   - Continue Reading card immediately rendered `سورة الفاتحة • آية 2`.
 
 ---
 
@@ -292,12 +296,13 @@ void main() async {
 ### Formal Gate Decision:
 ### **`BLOCKED BY CONTENT RIGHTS`**
 
-*(Conditionally: **`READY AFTER SPECIFIC FIXES`** if transliteration is removed and audio is deferred from product scope).*
+*(Conditionally: **`READY AFTER SPECIFIC FIXES`** once transliteration is removed/replaced and commercial rights for translation and audio are established).*
 
 ### Justification & Gate Analysis:
-1. **Technical Code Quality:** **PASSED.** The software has 0 lints, 0 analyzer warnings, 99/99 passing tests, and zero runtime crashes on Android 14.
+1. **Technical Code Quality:** **PASSED.** The software has 0 analyzer lints, 0 warnings, 105/105 passing tests, and zero runtime crashes on Android 14.
 2. **Persistence & Offline Reliability:** **PASSED.** Bookmarks, last-read khatmah tracking, and prayer calculations function with 100% offline autonomy.
-3. **Content Rights Blockers:**
+3. **Startup Routing & UX:** **PASSED.** First launch presents onboarding; subsequent launches directly open Home with saved state.
+4. **Content Rights Blockers:**
    - `assets/database/en.transliteration.txt` is covered under **CC BY-SA 4.0 (ShareAlike)** from an uncertified machine-generated source with Tanzil legacy restrictions. This cannot be safely distributed within a proprietary commercial application.
    - Saheeh International translation print copyright is held by Abul Qasim Publishing House; commercial rights remain uncertified.
    - Modern Hadith and Adhkar English translations carry editorial copyright risks.
@@ -305,6 +310,6 @@ void main() async {
 
 ### Required Actions Before Commercial App Store Submission:
 1. **Exclude Transliteration Asset:** Remove `assets/database/en.transliteration.txt` from packaging and gate the reader transliteration toggle.
-2. **Formally Scope V1 Audio:** Defer the audio feature from V1 marketing and store listings.
+2. **Formally Scope V1 Audio:** Defer the audio feature from V1 marketing and store listings (backend services kept dormant).
 3. **Legal Clearance:** Obtain written publisher clearance for Saheeh International and English Hadith translations, or replace them with verified public-domain translations.
-4. **Startup Route Decider:** Update `main.dart` with a pre-warmed `SharedPreferences` route decider so returning users skip onboarding directly to `/home`.
+4. **Startup Route Decider:** **COMPLETED & VERIFIED** in commit `b3ce343` (105/105 tests passing, live emulator verified).
