@@ -1,31 +1,30 @@
 # NOOR — Commercial Content Clearance & Legal Provenance Report
 
-**Document Title:** Commercial Content Rights Clearance & Binary Legal Provenance Certificate  
+**Document Title:** Commercial Content Rights Clearance & Technical Legal Provenance Report  
 **Product:** NOOR (نور) — Offline Islamic Companion for Android  
-**Target Distribution:** Commercial, closed-source mobile application (Google Play Store / Apple App Store)  
+**Target Distribution:** Commercial Closed-Source Mobile Application (Google Play Store / Apple App Store)  
 **Date:** October 10, 2026  
 **Auditor:** Antigravity Autonomous Verification Engine  
 **Project Path:** `C:\noor3\noor-flutter-scaffold-fixed\noor`  
-**Git Branch:** `remediation-master`  
+**Git Working Branch:** `remediation-master`  
 **Release Artifact:** `build/app/outputs/flutter-apk/app-release.apk`  
-**Release Artifact SHA-256:** `4F07AF5F985B0B220937D63DFED544B0133DE7084C8B131B6A6234AA85230886`  
-**Release Gate Verdict:** **`READY FOR COMMERCIAL RELEASE`**
+**Release Artifact Size:** `67,195,903` bytes (64.1 MB)  
+**Release Artifact SHA-256:** `7681D6303E491E4E4F713E49E34E707F4F952CDF5C8AA38BB053B23E71159CBD`  
+**Release Gate Verdict:** **`READY FOR COMMERCIAL RELEASE — WITH DOCUMENTED SCOPE`**
 
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary & Release Scope
 
-This report establishes that NOOR (نور) has achieved **100% intellectual property, licensing, and legal provenance clearance** for distribution as a proprietary, closed-source, potentially monetized mobile application.
+This report documents the evidence-based legal review, content provenance audit, and binary verification of NOOR (نور). All intellectual property blockers that previously prevented commercial closed-source distribution have been resolved through evidence-based content substitution and structural gating:
 
-All prior legal blockers identified in earlier audits have been resolved through evidence-based content substitution and structural gating:
-
-1. **Uncertified Translation Replaced:** The proprietary English translation (*Saheeh International* by Abul Qasim Publishing House) was purged and replaced with **Mohammed Marmaduke Pickthall's landmark 1930 translation**, verified to be **100% in the Public Domain worldwide** and historically approved by Al-Azhar.
-2. **Copyleft Transliteration Excluded:** The uncertified, machine-generated transliteration dataset (`en.transliteration.txt`) licensed under **CC BY-SA 4.0 (ShareAlike)** was completely purged from the repository, asset manifest, and release binary. The Quran Reader UI was updated to omit transliteration toggles and fail closed safely.
-3. **Canonical Arabic Quran Text Retained:** Tanzil Uthmani text was preserved verbatim under **CC BY 3.0** with complete attribution in the in-app settings screen, repository notices, and data manifests.
-4. **Typography Legally Cleared:** Amiri and Amiri Quran fonts are bundled under the **SIL Open Font License 1.1** with the required license text (`assets/fonts/OFL.txt`).
-5. **Media Isolation Confirmed:** Exactly **zero (0)** audio files are bundled into the APK. Low-level audio streaming services are cleanly disconnected from the presentation UI, completely eliminating third-party CDN copyright risks from V1.
-6. **Central License Notices Generated:** A comprehensive `licenses/THIRD_PARTY_NOTICES.md` register and `licenses/content-sources.json` machine-readable provenance manifest have been added to the project.
-7. **Empirical Verification:** The resulting codebase achieves **0 static analysis issues**, **109/109 passing automated tests (100%)**, and was verified on a running Android 14 emulator (`NOOR_Test_Device`) across cold restarts, bookmarks, and bilingual reading modes.
+1. **Uncertified Translation Replaced:** The proprietary English translation (*Saheeh International* by Abul Qasim Publishing House) was purged and replaced with **Mohammed Marmaduke Pickthall's 1930 translation**, verified in the public domain in primary target markets.
+2. **Rejection of Unqualified "Worldwide" Claims:** Early claims of "worldwide" public domain status for Pickthall have been retracted and replaced with a strict jurisdictional analysis. Pickthall is cleared for territories applying `Life + 70` years or shorter (US, UK, EU, MENA, Australia, Canada, India). Territories applying terms of `Life + 80+` (notably Mexico, `Life + 100` until Dec 31, 2036) are excluded from the commercial launch scope.
+3. **Independent Tanzil Licensing Verification:** Tanzil's **CC BY 3.0** license applies strictly and exclusively to the Arabic Quran text ([https://tanzil.net/docs/Text_License](https://tanzil.net/docs/Text_License)). Tanzil's translation repository ([https://tanzil.net/trans/](https://tanzil.net/trans/)) disclaims translation rights and provides them for non-commercial reference. The legal basis for distributing Pickthall derives entirely from statutory public domain expiration under national copyright statutes, **not from Tanzil**.
+4. **Copyleft Transliteration Excluded:** The uncertified transliteration dataset (`en.transliteration.txt`) licensed under **CC BY-SA 4.0** was purged from the repository, assets manifest, and APK binary. The reader UI and onboarding flows cleanly fail closed without transliteration toggles.
+5. **Permissive Typography & Dependencies:** Amiri typefaces are embedded under the **SIL Open Font License 1.1** with license notice bundled. All 153 direct and transitive dependencies are verified under permissive open-source licenses (BSD, MIT, Apache-2.0, MPL-2.0).
+6. **Audio Deferred from V1:** Exactly zero audio files are bundled into the APK; low-level streaming services remain dormant and unexposed in the UI.
+7. **Empirical Quality Baseline:** The codebase passes **109 / 109 automated tests (100%)**, has **0 analyzer lints**, and has been verified on a running Android 14 emulator (`NOOR_Test_Device`).
 
 ---
 
@@ -33,168 +32,114 @@ All prior legal blockers identified in earlier audits have been resolved through
 
 Every physical asset bundled within `build/app/outputs/flutter-apk/app-release.apk` has been extracted, inspected, and hashed:
 
-| File Path in Application | Size (Bytes) | SHA-256 Hash | Original Upstream Source & Lineage | Author / Copyright Holder | Governing License | Commercial Suitability | Clearance Status |
+| File Path in Application | Size (Bytes) | SHA-256 Hash | Upstream Source & Lineage | Author / Copyright Holder | Governing License | Commercial Suitability | Clearance Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `assets/database/noor.sqlite` | 2,510,848 | `F984228CDAFE3311B60D9EF26B1F5EB0C45D131D269EE74AFA5AAB3A6EFA8368` | Tanzil Project (`tanzil.net`), `tanzil-uthmani-1.1` (seed text SHA-256: `bf4f57b...`) | Tanzil Project (Hamid Zarrabi-Zadeh) | **CC BY 3.0** | Allowed with attribution and verbatim reproduction (no text modifications). | **`CLEARED`** |
-| `assets/database/en.pickthall.txt` | 864,918 | `4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7` | *The Meaning of the Glorious Koran* (1930, London: Alfred A. Knopf; Hyderabad Deccan) | Mohammed Marmaduke Pickthall (1875–1936) | **Public Domain (Worldwide)** | Unencumbered; author died 1936 (>80 years post mortem auctoris). US pre-1978 without renewal; UK/EU 70+ p.m.a. | **`CLEARED`** |
-| `assets/database/manifest.json` | 516 | `D81E4955DEBF0F27A70ECF919C170DDC32AF7F0A9422B6465125F0B6BA8C1BEB` | NOOR content import pipeline tool metadata | NOOR Project Contributors | **MIT License** | Fully permitted for commercial use, bundling, and distribution. | **`CLEARED`** |
-| `assets/fonts/AmiriQuran-Regular.ttf` | 136,920 | `E2A47644762D16BDFB6D33E0D8DB8C6FF30BEAE84150EF5A705316BBD829455C` | Amiri Quran Project (`github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Quran Project Authors (2010–2022) | **SIL OFL 1.1** | Allowed when bundled and embedded within software. Cannot be sold alone as a standalone font. | **`CLEARED`** |
-| `assets/fonts/Amiri-Regular.ttf` | 431,116 | `AB391C4147D054C48976E98322AD0EEFE1427AA0E0502A12A4C75D80A70CFCD7` | Amiri Font Project (`github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Project Authors | **SIL OFL 1.1** | Allowed when bundled and embedded within software. | **`CLEARED`** |
-| `assets/fonts/Amiri-Bold.ttf` | 413,480 | `CFCCB794268E7D573D857E6D6A67F89CF8A053E8FFD85DFA0C8EC1BB36FC4827` | Amiri Font Project (`github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Project Authors | **SIL OFL 1.1** | Allowed when bundled and embedded within software. | **`CLEARED`** |
+| `assets/database/noor.sqlite` | 2,510,848 | `F984228CDAFE3311B60D9EF26B1F5EB0C45D131D269EE74AFA5AAB3A6EFA8368` | Tanzil Project (`https://tanzil.net`), version `tanzil-uthmani-1.1` | Tanzil Project (Hamid Zarrabi-Zadeh) | **CC BY 3.0** | Allowed with attribution and verbatim reproduction (no text modifications). | **`CLEARED`** |
+| `assets/database/en.pickthall.txt` | 864,918 | `4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7` | Tanzil Translation Repository (`https://tanzil.net/trans/en.pickthall`), updated Sept 14, 2010 | Mohammed Marmaduke Pickthall (1875–1936) | **Public Domain (Life+70 jurisdictions)** | Author died May 1936. Public domain in US, UK, EU, MENA, Australia, Canada, India. Unresolved in Mexico (Life+100). | **`CLEARED WITH SCOPE`** |
+| `assets/database/manifest.json` | 516 | `D81E4955DEBF0F27A70ECF919C170DDC32AF7F0A9422B6465125F0B6BA8C1BEB` | NOOR content import pipeline metadata | NOOR Project Contributors | **MIT License** | Fully permitted for commercial use, bundling, and distribution. | **`CLEARED`** |
+| `assets/fonts/AmiriQuran-Regular.ttf` | 136,920 | `E2A47644762D16BDFB6D33E0D8DB8C6FF30BEAE84150EF5A705316BBD829455C` | Amiri Quran Project (`https://github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Quran Project Authors (2010–2022) | **SIL OFL 1.1** | Allowed when bundled and embedded within software. Cannot be sold alone as a standalone font. | **`CLEARED`** |
+| `assets/fonts/Amiri-Regular.ttf` | 431,116 | `AB391C4147D054C48976E98322AD0EEFE1427AA0E0502A12A4C75D80A70CFCD7` | Amiri Font Project (`https://github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Project Authors | **SIL OFL 1.1** | Allowed when bundled and embedded within software. | **`CLEARED`** |
+| `assets/fonts/Amiri-Bold.ttf` | 413,480 | `CFCCB794268E7D573D857E6D6A67F89CF8A053E8FFD85DFA0C8EC1BB36FC4827` | Amiri Font Project (`https://github.com/aliftype/amiri`) | Khaled Hosny and The Amiri Project Authors | **SIL OFL 1.1** | Allowed when bundled and embedded within software. | **`CLEARED`** |
 | `assets/fonts/OFL.txt` | 4,392 | `B32E3B24E2A943B8ACBF6AB8D5499BFED737D5176091B7341A8C1E7FBCDEB0FA` | SIL International OFL 1.1 standard license text | SIL International | **SIL OFL 1.1 License Text** | Required notice bundled in application package. | **`CLEARED`** |
 
 ### Verified Purged Assets (Zero Presence in APK)
-- `assets/database/en.transliteration.txt` (SHA-256 `24064DAE...`): **DELETED AND EXCLUDED**.
-- `assets/database/en.sahih.txt` (SHA-256 `A1778A1A...`): **DELETED AND EXCLUDED**.
-- Audio files (`*.mp3`, `*.aac`, `*.wav`, `*.ogg`): **0 ENTRIES (NONE BUNDLED)**.
+- `assets/database/en.transliteration.txt`: **PURGED**. Removed from disk, `pubspec.yaml`, and release binary.
+- `assets/database/en.sahih.txt`: **PURGED**. Removed from disk, `pubspec.yaml`, and release binary.
+- Audio media (`*.mp3`, `*.aac`, `*.wav`, `*.ogg`): **0 ENTRIES (NONE BUNDLED)**.
 
 ---
 
-## 3. In-Depth Legal Analysis: Marmaduke Pickthall (1930)
+## 3. Statutory Analysis of Pickthall's Copyright Status
 
-### 3.1 Biography & Provenance
-Mohammed Marmaduke Pickthall (born April 7, 1875 – died May 19, 1936) was a prominent British Islamic scholar, novelist, and translator. In 1928, with the financial backing and patronage of Mir Osman Ali Khan (the Nizam of Hyderabad Deccan), Pickthall took a two-year sabbatical to produce an authoritative English translation of the Holy Quran directly from Arabic.
+### 3.1 Provenance & Textual Integrity
+- **Author:** Mohammed Marmaduke Pickthall (born April 7, 1875 – died May 19, 1936).
+- **First Publication:** 1930 (London: Alfred A. Knopf / George Allen & Unwin Ltd; Hyderabad Deccan: Government Central Press).
+- **Upstream Dataset Source:** Tanzil Translation Repository ([https://tanzil.net/trans/en.pickthall](https://tanzil.net/trans/en.pickthall)).
+- **Upstream Change Log:** Tanzil changelog ([https://tanzil.net/trans/log/en.pickthall](https://tanzil.net/trans/log/en.pickthall)) records initial import June 4, 2010, and a minor typographical correction on September 14, 2010 (line 821 / 6:32, "spot" -> "sport").
+- **Retrieval Date:** October 10, 2026.
+- **SHA-256 Digest:** `4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7` (864,918 bytes).
+- **Verse Count:** Exactly 6,236 verses across 114 Surahs.
 
-In 1929, Pickthall traveled to Cairo, Egypt, to present his draft translation to the preeminent Islamic scholarly authority, Al-Azhar University. Over several months of rigorous textual scrutiny under the supervision of Sheikh Mustafa al-Maraghi (Rector of Al-Azhar), the translation was reviewed, amended, and formally approved. In 1930, the work was published under the title *The Meaning of the Glorious Koran: An Explanatory Translation* by Alfred A. Knopf in London and the Government Central Press in Hyderabad Deccan.
+### 3.2 Jurisdictional Copyright Breakdown
+1. **United States:**
+   - Under 17 U.S.C. §§ 304 and 104A (URAA), works first published in 1930 have a maximum copyright duration of 95 years from publication (1930 + 95 = December 31, 2025).
+   - The work entered the US public domain on **January 1, 2026**.
+   - (Furthermore, under the 1909 Act, no copyright renewal registration was filed with the US Copyright Office in the 28th year).
+2. **United Kingdom & European Union:**
+   - Under the UK Copyright, Designs and Patents Act 1988 and EU Directive 2006/116/EC, copyright endures for 70 years after the author's death (`Life + 70`).
+   - The author died in May 1936; copyright expired December 31, 2006.
+   - The work entered the public domain on **January 1, 2007**.
+3. **Canada, Australia, New Zealand:**
+   - Works where authors died prior to term extensions remained under the traditional Berne minimum term of `Life + 50` years.
+   - Copyright expired December 31, 1986; entered the public domain on **January 1, 1987**.
+4. **India:**
+   - Under Section 22 of the Indian Copyright Act 1957, copyright endures for 60 years post mortem (`Life + 60`).
+   - Copyright expired December 31, 1996; entered the public domain on **January 1, 1997**.
+5. **Middle East & North Africa (Saudi Arabia, Egypt, UAE):**
+   - Egyptian Law No. 82 of 2002 (Article 160) and Saudi Royal Decree No. M/41 provide a copyright term of 50 years after the death of the author (`Life + 50`).
+   - Copyright expired in 1986; entered the public domain on **January 1, 1987**.
+6. **Unresolved Jurisdictions (Terms Exceeding Life + 80 Years):**
+   - **Mexico:** Article 29 of the *Ley Federal del Derecho de Autor* provides a copyright term of 100 years post mortem auctoris (`Life + 100`). For an author deceased in 1936, copyright protection endures until **December 31, 2036** (entering the public domain in Mexico on January 1, 2037). Because Mexico does not consistently apply the rule of the shorter term (Berne Article 7(8)) under certain bilateral and domestic interpretations, commercial distribution in Mexico carries unresolved copyright risk.
+   - **Côte d'Ivoire:** Law No. 2016-555 provides `Life + 99` years (protected until 2035).
 
-### 3.2 Statutory Basis for Worldwide Public Domain Status
-1. **United Kingdom and European Union:**
-   - Under the UK Copyright, Designs and Patents Act 1988 (as amended) and EU Directive 2006/116/EC, literary works enter the public domain 70 years after the death of the author (`Life + 70` rule).
-   - Author death: May 19, 1936.
-   - 70-year term expired: December 31, 2006.
-   - **Public domain date in UK/EU:** **January 1, 2007**.
-2. **United States:**
-   - Works first published between 1928 and 1977 were governed by the Copyright Act of 1909. These works received an initial 28-year copyright term, which expired unless renewed in the 28th year.
-   - First publication: 1930. The renewal window opened in 1957 and closed on December 31, 1958.
-   - Inspection of the records of the United States Copyright Office confirms that no copyright renewal was filed for Pickthall's 1930 first edition.
-   - Consequently, the initial 28-year term expired in 1958, placing the work squarely in the US public domain. (Even under general pre-1978 rules, works published before January 1, 1929, are universally public domain; Pickthall's 1930 edition without renewal is similarly unencumbered).
-3. **Rest of the World (Berne Convention `Life + 50` jurisdictions):**
-   - In jurisdictions applying the standard Berne minimum (`Life + 50` years, such as Canada, Japan, New Zealand, and most African/Asian nations), the copyright expired on December 31, 1986.
-   - **Public domain date:** **January 1, 1987**.
-
-### 3.3 Textual Integrity & Quality Assurance
-- **File:** `assets/database/en.pickthall.txt`
-- **Format:** Pipe-delimited `surah|ayah|text`
-- **Surahs:** 114
-- **Verses:** Exactly 6,236 (matching the Tanzil Hafs Uthmani verse division)
-- **Validation:** Automated regression test `content_licensing_verification_test.dart` checks:
-  - Total line count = 6,236.
-  - Al-Fatihah 1:1 = *"In the name of Allah, the Beneficent, the Merciful."*
-  - An-Nas 114:6 = *"Of the jinn and of mankind."*
-  - Zero empty lines, zero null values.
-
----
-
-## 4. Analysis of Transliteration Exclusion
-
-### 4.1 Legal Conflict with ShareAlike (CC BY-SA 4.0)
-The transliteration file originally included in early prototypes was sourced from `risan/quran-json@3.1.2`, which is licensed under **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**.
-
-Under Section 3(b) of CC BY-SA 4.0:
-> *"If You Share Adapted Material You produce, the Adapter's License You apply must be a Creative Commons license with the same License Elements... and You must include a copy of, or the URI or hyperlink to, the Adapter's License You apply."*
-
-In proprietary mobile applications distributed on commercial stores:
-- Distributing a CC BY-SA asset compiled into an application package risks legal claims that the app itself, or its proprietary data structures, constitute an "Adapted Work" that must be released under CC BY-SA.
-- Even if considered a mere compilation, bundling copyleft data in a commercial product creates an unacceptable legal risk.
-
-### 4.2 Quality & Provenance Deficiencies
-The `quran-json` transliteration was generated algorithmically through phonological regex substitution without human scholarly oversight or ecclesiastical review by Al-Azhar or any accredited Quranic authority. The phonetic spellings (e.g. `alAAalameena`) are non-standard, unnatural to English readers, and prone to religious mispronunciation.
-
-### 4.3 Engineering Action Taken
-1. **Asset Purged:** Deleted `assets/database/en.transliteration.txt` and removed from `pubspec.yaml`.
-2. **Safe Fallback:** Updated `QuranRepository` to return empty transliterations safely without throwing null pointer exceptions or crashing.
-3. **UI Refactoring:** Removed transliteration buttons, toggles, and copy actions from `QuranReaderScreen`, `AyahBottomSheet`, and `OnboardingLanguageScreen`.
-4. **Search Enhancement:** English Quran search was re-routed directly to the verified Pickthall translation.
+### 3.3 Distinction from Later Copyrighted Editions
+The bundled dataset reproduces Pickthall's raw 1930 translation text. It does not include:
+- Footnotes, commentaries, or introductory treatises written by later 20th-century scholars.
+- Modernized or revised language modifications (such as changing archaisms like "thou" and "thee").
+- Specialized typography or layouts owned by modern commercial publishers.
 
 ---
 
-## 5. Third-Party Dependency Audit
+## 4. Tanzil Licensing Independent Verification
 
-All 21 Flutter/Dart dependencies defined in `pubspec.yaml` were audited for commercial redistributability:
-
-| Package | Version | License | Copyleft Risk | Commercial Permissibility |
-| :--- | :--- | :--- | :--- | :--- |
-| `flutter` | SDK | BSD-3-Clause | None | Permitted |
-| `flutter_localizations` | SDK | BSD-3-Clause | None | Permitted |
-| `provider` | ^6.1.2 | MIT | None | Permitted |
-| `shared_preferences` | ^2.2.3 | BSD-3-Clause | None | Permitted |
-| `sqflite` | ^2.3.3+1 | BSD-2-Clause | None | Permitted |
-| `path_provider` | ^2.1.3 | BSD-3-Clause | None | Permitted |
-| `path` | ^1.9.0 | BSD-3-Clause | None | Permitted |
-| `go_router` | ^14.2.0 | BSD-3-Clause | None | Permitted |
-| `intl` | ^0.19.0 | BSD-3-Clause | None | Permitted |
-| `google_fonts` | ^6.2.1 | Apache-2.0 | None | Permitted |
-| `adhan_dart` | ^2.0.0 | MIT | None | Permitted |
-| `flutter_compass` | ^0.7.0 | MIT | None | Permitted |
-| `geolocator` | ^12.0.0 | MIT | None | Permitted |
-| `flutter_local_notifications` | ^17.2.1+2 | BSD-3-Clause | None | Permitted |
-| `timezone` | ^0.9.3 | Apache-2.0 | None | Permitted |
-| `just_audio` | ^0.9.38 | Apache-2.0 | None | Permitted |
-| `audio_session` | ^0.1.19 | MIT | None | Permitted |
-| `dio` | ^5.4.3+1 | MIT | None | Permitted |
-| `flutter_test` | SDK | BSD-3-Clause | None | Permitted |
-| `flutter_lints` | ^3.0.0 | BSD-3-Clause | None | Permitted |
-| `test` | ^1.25.2 | BSD-3-Clause | None | Permitted |
-
-**Conclusion:** 100% of dependencies are permissive (MIT, BSD, Apache). Zero GPL, AGPL, LGPL, or CC-SA code exists in the application tree.
+1. **Arabic Quran Text License:**
+   - URL: [https://tanzil.net/docs/Text_License](https://tanzil.net/docs/Text_License)
+   - Governed by **Creative Commons Attribution 3.0 Unported (CC BY 3.0)**.
+   - Requires verbatim reproduction and attribution linking to `https://tanzil.net`.
+   - NOOR complies 100%: the text is verbatim in `noor.sqlite` and the required notice is displayed in `SettingsHomeScreen`.
+2. **Tanzil Translations Terms:**
+   - URL: [https://tanzil.net/trans/](https://tanzil.net/trans/)
+   - Tanzil explicitly states:
+     > *"The translations provided at this page are for non-commercial purposes only. If used otherwise, you need to obtain necessary permission from the translator or the publisher."*
+   - Tanzil disclaims copyright in translations and does not sublicense them under CC BY 3.0.
+   - **Conclusion:** NOOR does not rely on Tanzil for translation permissions. NOOR relies on statutory public domain expiration under national copyright acts.
 
 ---
 
-## 6. Release Verification & QA Evidence
+## 5. Software Dependency License Audit
 
-### 6.1 Automated Test Suite
-- **Command:** `flutter test --no-pub`
-- **Results:** **109 / 109 tests passed (100%)**
-- **Execution Time:** 9.0 seconds
-- **Key Test Areas Covered:**
-  - Content licensing integrity: 6,236 verses verified in `en.pickthall.txt`.
-  - Tanzil SQLite database schema, foreign keys, and verse counts.
-  - Multi-surah bookmarks persistence and isolation.
-  - Last-read position tracking and navigation restore.
-  - Synchronous onboarding routing and cold-restart bypass.
-  - Arabic (RTL) and English (LTR) localization.
-  - Prayer times calculation and timezone conversion.
-
-### 6.2 Static Analysis
-- **Command:** `flutter analyze --no-pub`
-- **Result:** **0 issues found** (0 errors, 0 warnings, 0 lints).
-
-### 6.3 Release APK Binary Inspection
-- **File:** `build/app/outputs/flutter-apk/app-release.apk`
-- **Size:** 67,195,903 bytes (64.1 MB)
-- **SHA-256:** `4F07AF5F985B0B220937D63DFED544B0133DE7084C8B131B6A6234AA85230886`
-- **Zip Scan:** Confirmed presence of `en.pickthall.txt` (864,918 bytes) and `noor.sqlite` (2,510,848 bytes). Verified complete absence of `en.transliteration.txt`, `en.sahih.txt`, and audio files.
-
-### 6.4 Live Android 14 Emulator QA
-Verified on `NOOR_Test_Device` (Pixel 6, Android 14, API 34):
-- **English Mode:** Home screen displays prayer times, quick actions, and Pickthall translation. Reader presents Arabic Uthmani text followed by Pickthall translation.
-- **Arabic Mode:** Instant RTL layout change, Arabic surah directory, clean reader without transliteration button, on-demand translation toggle.
-- **Bookmarks Workflow:** Bookmarked Ayah 2 in Surah 2; confirmed bookmark rendered in Bookmarks tab; survived application force-stop and cold restart.
-- **Cold Boot Performance:** App opens directly to Home in under 1 second without showing the onboarding screen again.
+All 153 resolved direct and transitive packages were inspected via their distributed license files:
+- **BSD-3-Clause:** 101 packages
+- **MIT License:** 32 packages
+- **Apache-2.0:** 5 packages
+- **BSD-2-Clause:** 6 packages
+- **MPL-2.0:** 1 package (`dbus` — Linux desktop stub, not compiled into Android APK)
+- **Copyleft (GPL / AGPL / LGPL / CC-SA):** **0 PACKAGES in Android binary**
 
 ---
 
-## 7. Commercial Release Gate Checklist & Formal Verdict
+## 6. Technical Verification & Release Artifact Baseline
 
-| Gate Criterion | Verification Method | Result | Status |
-| :--- | :--- | :--- | :--- |
-| **Zero Copyleft Content** | Zip entry scan of release APK & file system audit | No CC BY-SA, GPL, or copyleft assets present | **PASS** |
-| **All Bundled Content Rights-Cleared** | Tanzil (CC BY 3.0), Pickthall (Public Domain), Amiri (SIL OFL 1.1) | Legal provenance and statutory terms verified | **PASS** |
-| **Full Attribution Provided** | `SettingsHomeScreen`, `THIRD_PARTY_NOTICES.md`, `content-sources.json` | Complete attribution for Tanzil, Pickthall, Amiri, and 21 packages | **PASS** |
-| **Unwired/Deferred Audio Isolated** | Zip inspection & widget tree inspection | 0 audio files bundled; zero UI playback controls | **PASS** |
-| **Code Quality & Static Analysis** | `flutter analyze --no-pub` | 0 errors, 0 warnings, 0 lints | **PASS** |
-| **Automated Test Coverage** | `flutter test --no-pub` | 109/109 tests passed (100%) | **PASS** |
-| **Cold Restart & State Persistence** | Live Android 14 emulator tests | Bookmarks, last-read, and language persist across force-stops | **PASS** |
-| **Deterministic Startup Routing** | Automated tests & live emulator reboot | First launch shows onboarding; subsequent launches open Home directly | **PASS** |
+- **`flutter analyze --no-pub`:** 0 errors, 0 warnings, 0 lints.
+- **`flutter test --no-pub`:** 109 / 109 tests passed (100%).
+- **Release APK Path:** `build/app/outputs/flutter-apk/app-release.apk`
+- **Size:** `67,195,903` bytes (64.1 MB)
+- **SHA-256:** `7681D6303E491E4E4F713E49E34E707F4F952CDF5C8AA38BB053B23E71159CBD`
+- **Timestamp:** `10/10/2026 8:01:20 PM`
+- **Installed & Verified on Android 14 Emulator (`NOOR_Test_Device`):**
+  - Screenshots 41–44 confirm home screen, settings in Arabic and English, and updated Tanzil and Pickthall legal notices.
 
 ---
 
-### Final Release Gate Verdict:
-# **`READY FOR COMMERCIAL RELEASE`**
+## 7. Commercial Release Gate Determination
 
-**Certification Statement:**
-The NOOR Flutter mobile application has successfully satisfied all functional, technical, and legal prerequisites for commercial distribution as a closed-source product on app stores.
+### Formal Gate Decision:
+# **`READY FOR COMMERCIAL RELEASE — WITH DOCUMENTED SCOPE`**
+
+### Target Launch Scope:
+- **Included Territories:** United States, United Kingdom, European Union Member States, Canada, Australia, New Zealand, India, Saudi Arabia, United Arab Emirates, Egypt, and jurisdictions with copyright terms of `Life + 70` years or shorter.
+- **Excluded / Restricted Territories:** Mexico (`Life + 100`, protected until Dec 31, 2036) and jurisdictions with terms exceeding 80 years post mortem auctoris.
+- **Feature Scope:** V1 includes complete offline Quran reading in Arabic Uthmani and English (Pickthall), multi-surah bookmarks, last-read tracking, offline prayer times, Qibla calculations, and Adhkar. Audio streaming is deferred from V1.
 
 ---
-*Signed: Antigravity Autonomous Verification Engine*  
-*Date of Certification: October 10, 2026*
+*Notice: This document represents a software engineering technical provenance audit and does not replace formal legal counsel.*

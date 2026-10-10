@@ -1,6 +1,9 @@
 # NOOR (نور) — Third-Party Notices & Content Rights Registry
 
-This document provides formal legal notices, attribution, copyright information, and licensing terms for all bundled religious datasets, typefaces, software libraries, and assets distributed with NOOR.
+**Document Purpose:** Formal technical and copyright provenance register for bundled religious texts, typography, software libraries, and data assets in NOOR (نور).  
+**Application Identity:** `org.noor.noor`  
+**Revision Date:** October 10, 2026  
+**Auditor:** Antigravity Autonomous Verification Engine  
 
 ---
 
@@ -8,88 +11,130 @@ This document provides formal legal notices, attribution, copyright information,
 
 ### A. Holy Quran Arabic Uthmani Text
 - **Source:** Tanzil Project ([https://tanzil.net](https://tanzil.net))
-- **File in Distribution:** `assets/database/noor.sqlite` (table `religious_content_items`, `quran_ayahs`)
-- **Corpus Size:** 6,236 Ayahs across 114 Surahs
-- **Recitation:** Hafs 'an 'Asim (حفص عن عاصم)
-- **License:** Creative Commons Attribution 3.0 Unported ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
-- **Attribution Notice:**
-  > Quran Arabic text provided by the Tanzil Project (https://tanzil.net).
-  > Distributed under the terms of Creative Commons Attribution 3.0 Unported License.
-  > The Quran text in this application is preserved verbatim without alteration.
-- **Commercial Redistribution Grant:** Permitted under CC BY 3.0 provided proper attribution and licensing notice are maintained and text integrity is strictly preserved.
+- **File in Distribution:** `assets/database/noor.sqlite` (tables: `religious_content_items`, `quran_ayahs`, `surahs`)
+- **Corpus Size:** Exactly 6,236 Ayahs across 114 Surahs
+- **Script & Recitation:** Hafs 'an 'Asim in standard Madina Mushaf Uthmani script (حفص عن عاصم - عثماني)
+- **Governing License:** Creative Commons Attribution 3.0 Unported ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
+- **Official License Reference:** [https://tanzil.net/docs/Text_License](https://tanzil.net/docs/Text_License)
+- **Copyright Notice:**
+  ```text
+  Tanzil Quran Text
+  Copyright (C) 2007-2024 Tanzil Project
+  License: Creative Commons Attribution 3.0
+
+  This copy of the Quran text is carefully produced, highly verified
+  and continuously monitored by a group of specialists in Tanzil Project.
+
+  TERMS OF USE:
+  - Permission is granted to copy and distribute verbatim copies
+    of this text, but CHANGING IT IS NOT ALLOWED.
+  - This Quran text can be used in any website or application,
+    provided that its source (Tanzil Project) is clearly indicated,
+    and a link is made to tanzil.net to enable users to keep
+    track of changes.
+  - This copyright notice shall be included in all verbatim copies
+    of the text, and shall be reproduced appropriately in all files
+    derived from or containing substantial portion of this text.
+  ```
+- **Attribution in Application:** Displayed in `SettingsHomeScreen` under "Content & Licensing" with active link `https://tanzil.net` and verbatim compliance notice.
+- **Verification Evidence:** Preserved verbatim without modification in SQLite seed database (SHA-256: `F984228CDAFE3311B60D9EF26B1F5EB0C45D131D269EE74AFA5AAB3A6EFA8368`).
 
 ---
 
 ### B. Holy Quran English Translation
-- **Title:** *The Meaning of the Glorious Koran*
-- **Author/Translator:** Mohammed Marmaduke Pickthall (1875–1936)
-- **Year of First Publication:** 1930 (London: Alfred A. Knopf)
-- **Source Dataset:** Tanzil Translation Repository (`en.pickthall`, [https://tanzil.net/trans/en.pickthall](https://tanzil.net/trans/en.pickthall))
+- **Title:** *The Meaning of the Glorious Koran: An Explanatory Translation*
+- **Translator:** Mohammed Marmaduke Pickthall (born April 7, 1875; died May 19, 1936)
+- **First Publication:** 1930 (London: Alfred A. Knopf / George Allen & Unwin Ltd; Hyderabad Deccan: Government Central Press)
+- **Dataset Upstream Origin:** Tanzil Translation Repository (`en.pickthall`)
+  - **Upstream URL:** [https://tanzil.net/trans/en.pickthall](https://tanzil.net/trans/en.pickthall)
+  - **Upstream Changelog:** [https://tanzil.net/trans/log/en.pickthall](https://tanzil.net/trans/log/en.pickthall) (initial import June 4, 2010; minor typographical fix on September 14, 2010)
+  - **Retrieval Date:** October 10, 2026
 - **Bundled File:** `assets/database/en.pickthall.txt`
 - **File Size:** 864,918 bytes
-- **SHA-256:** `4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7`
-- **Corpus Completeness:** Exactly 6,236 verses across 114 Surahs (pipe-delimited `surah|ayah|text`)
-- **Copyright Status:** **PUBLIC DOMAIN Worldwide (100% Rights Cleared)**
-  - Author passed away in May 1936 (>70 and >80 years post mortem auctoris, satisfying Berne Convention, UK, EU, US, and Egyptian copyright terms).
-  - First published prior to 1978.
-  - Scholarly certification: Historic translation scrutinized and approved by Al-Azhar scholars in Cairo.
-- **Commercial Redistribution Grant:** Unrestricted worldwide commercial reuse, reproduction, modification, and offline packaging with zero royalties, zero copyleft obligations, and zero licensing restrictions.
+- **SHA-256 Digest:** `4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7`
+- **Corpus Integrity:** Exactly 6,236 verses across 114 Surahs (pipe-delimited `surah|ayah|text`). Tested and validated in `content_licensing_verification_test.dart`.
+- **Scholarly Authority:** Draft scrutinized and approved in 1929 by scholars at Al-Azhar University, Cairo, under Rector Sheikh Mustafa al-Maraghi.
+- **Tanzil Licensing Disassociation:**
+  > [!IMPORTANT]
+  > Tanzil's Text License (CC BY 3.0) applies strictly to the Arabic Quran text and does **not** cover translations. Tanzil's translation terms ([https://tanzil.net/trans/](https://tanzil.net/trans/)) explicitly note that translations are hosted for non-commercial convenience and disclaims ownership. The legal authority to bundle and distribute Pickthall does **not** derive from Tanzil, but rests entirely on statutory copyright expiration under national copyright legislation.
+- **Jurisdictional Legal Status & Scope:**
+  - **United States:** Public domain. For works published in 1930, the statutory copyright term under 17 U.S.C. 304 / 104A is 95 years from publication (1930 + 95 = December 31, 2025). The work entered the US public domain on **January 1, 2026**. (Furthermore, no renewal was registered in the 28th year under the 1909 Act).
+  - **United Kingdom & European Union:** Public domain. Under the UK Copyright, Designs and Patents Act 1988 and EU Directive 2006/116/EC, copyright endures for 70 years post mortem auctoris (`Life + 70`). The author died in May 1936; copyright expired December 31, 2006. The work entered the public domain on **January 1, 2007**.
+  - **Australia, Canada, New Zealand:** Public domain. Works where authors died prior to term amendments entered the public domain under `Life + 50` terms on **January 1, 1987**.
+  - **India:** Public domain. Under Section 22 of the Indian Copyright Act 1957, copyright endures for 60 years post mortem (`Life + 60`). The work entered the public domain in India on **January 1, 1997**.
+  - **Egypt & Saudi Arabia:** Public domain. Egyptian Law No. 82 of 2002 (Article 160) and Saudi Royal Decree No. M/41 provide a term of `Life + 50` years, entering the public domain on **January 1, 1987**.
+  - **Unresolved / Restricted Jurisdictions:** Jurisdictions with copyright terms exceeding 80 years post mortem auctoris where the rule of the shorter term may not apply (notably **Mexico**, `Life + 100` years under Article 29 of the Ley Federal del Derecho de Autor, under copyright until Dec 31, 2036; and Côte d'Ivoire, `Life + 99` years) are **NOT cleared** under public domain doctrine.
+  - **Scope Determination:** Cleared for commercial release in jurisdictions with copyright terms of `Life + 70` years or shorter (US, UK, EU, MENA, Australia, Canada, India).
+- **Distinction from Modern Annotated Editions:**
+  This dataset reproduces the historical 1930 translation text without proprietary annotations, introductions, modernised phrasing, or commentary from later copyrighted editions (such as Darussalam or Tahrike Tarsile Quran editions).
 
 ---
 
 ### C. Daily Adhkar and Supplications
 - **Corpus:** 28 canonical prophetic supplications (Morning, Evening, Post-Prayer, Before Sleep, Upon Waking).
-- **Source:** Canonical Hadith collections (*Sahih al-Bukhari*, *Sahih Muslim*, *Sunan Abi Dawood*, *Jami` at-Tirmidhi*, *Sunan an-Nasa'i*).
-- **Texts & References:** Public domain prophetic hadith texts verified against Darussalam and HadeethEnc scholarly references. English renderings are standard literal translations of public domain religious invocations.
-- **Commercial Redistribution Grant:** Unrestricted.
+- **Source:** Classical Hadith compendia compiled in the 8th–9th centuries CE (*Sahih al-Bukhari*, *Sahih Muslim*, *Sunan Abi Dawood*, *Jami` at-Tirmidhi*, *Sunan an-Nasa'i*).
+- **Legal Status:** Classical religious heritage texts in the public domain. English translations are standard direct literal renderings without modern proprietary commentary.
 
 ---
 
 ### D. Latin Transliteration Notice (Formal Exclusion)
-- **Status:** **EXCLUDED FROM COMMERCIAL RELEASE BUILDS**
-- **Rationale:** Legacy transliteration datasets sourced from `quran-json` carry **Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)** copyleft terms, contain uncertified machine-generated phonetic errors, and are subject to Tanzil non-commercial legacy disclaimers.
-- **Remediation Action:** The asset `assets/database/en.transliteration.txt` has been completely removed from application packaging and binary distribution. All transliteration queries fail closed safely, and the user interface presents verified Arabic Uthmani text with the cleared Marmaduke Pickthall English translation.
+- **Status:** **EXCLUDED FROM ALL COMMERCIAL BUILDS**
+- **Rationale:** Legacy dataset `en.transliteration.txt` is licensed under **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**, an infectious copyleft license. Additionally, it consists of machine-generated phonetics without scholarly certification.
+- **Verification:** The file `assets/database/en.transliteration.txt` has been completely deleted from the project filesystem, omitted from `pubspec.yaml`, and verified absent from `app-release.apk`. All transliteration methods fail closed cleanly, and all UI transliteration controls have been removed.
 
 ---
 
 ## 2. Bundled Typefaces & Fonts
 
 ### Amiri Quran & Amiri Typeface Family
-- **Designer/Author:** Khaled Hosny, Sebastian Kosch
-- **Files Bundled:**
-  - `assets/fonts/AmiriQuran-Regular.ttf`
-  - `assets/fonts/Amiri-Regular.ttf`
-  - `assets/fonts/Amiri-Bold.ttf`
-  - `assets/fonts/OFL.txt`
-- **License:** SIL Open Font License, Version 1.1 ([SIL OFL 1.1](http://scripts.sil.org/OFL))
-- **Commercial Redistribution Grant:** Permitted to bundle, embed, and distribute with closed-source commercial software so long as font files are not sold individually.
+- **Designer/Author:** Dr. Khaled Hosny, Sebastian Kosch
+- **Repository:** [https://github.com/aliftype/amiri](https://github.com/aliftype/amiri)
+- **Files Bundled in Application:**
+  - `assets/fonts/AmiriQuran-Regular.ttf` (136,920 bytes, SHA-256: `E2A47644...`)
+  - `assets/fonts/Amiri-Regular.ttf` (431,116 bytes, SHA-256: `AB391C41...`)
+  - `assets/fonts/Amiri-Bold.ttf` (413,480 bytes, SHA-256: `CFCCB794...`)
+  - `assets/fonts/OFL.txt` (4,392 bytes, SHA-256: `B32E3B24...`)
+- **Governing License:** SIL Open Font License, Version 1.1 ([SIL OFL 1.1](http://scripts.sil.org/OFL))
+- **Redistribution Terms:** Permitted to bundle, embed, and redistribute with commercial software. Font files are not sold individually. Full license text bundled in `assets/fonts/OFL.txt`.
 
 ---
 
 ## 3. Software Dependencies (Permissive Open-Source)
 
-All runtime software packages used by NOOR are licensed under permissive open-source licenses (MIT, BSD-3-Clause, Apache-2.0). There are zero GPL, AGPL, LGPL, or CC-BY-SA software dependencies in the production dependency tree:
+All 21 production and development packages declared in `pubspec.yaml`, as well as their 132 resolved transitive dependencies, were audited from local `.dart_tool/package_config.json` package licenses. 100% of packages are governed by permissive licenses (BSD-3-Clause, MIT, Apache-2.0, BSD-2-Clause, MPL-2.0). There are zero GPL, AGPL, LGPL, or CC-SA code dependencies in NOOR:
 
-| Package | Version | License | Upstream Origin |
+| Package | Resolved Version | License | Copyright Holder / Origin |
 |---|---|---|---|
 | `flutter` | SDK | BSD-3-Clause | Google LLC / Flutter Authors |
 | `flutter_localizations` | SDK | BSD-3-Clause | Google LLC / Flutter Authors |
-| `flutter_riverpod` | ^2.5.1 | MIT | Remi Rousselet |
-| `riverpod_annotation` | ^2.3.5 | MIT | Remi Rousselet |
-| `go_router` | ^14.2.0 | BSD-3-Clause | Flutter Authors |
-| `drift` | ^2.20.0 | MIT | Simon Binder |
-| `sqlite3_flutter_libs` | ^0.5.24 | MIT | Simon Binder |
-| `path_provider` | ^2.1.3 | BSD-3-Clause | Flutter Authors |
-| `path` | ^1.9.0 | BSD-3-Clause | Dart Team |
-| `shared_preferences` | ^2.2.3 | BSD-3-Clause | Flutter Authors |
-| `flutter_secure_storage` | ^9.2.2 | BSD-3-Clause | German Saprykin |
-| `intl` | ^0.19.0 | BSD-3-Clause | Dart Team |
-| `google_fonts` | ^6.2.1 | Apache-2.0 | Google LLC |
-| `adhan_dart` | ^2.0.1 | MIT | Batuhan Kucukali |
-| `flutter_compass` | ^0.8.1 | MIT | Nathan Miller |
-| `geolocator` | ^12.0.0 | MIT | Baseflow |
-| `permission_handler` | ^11.3.1 | MIT | Baseflow |
-| `audioplayers` | ^6.0.0 | MIT | Blue Fire / Luan Nico |
-| `flutter_local_notifications` | ^17.2.1 | BSD-3-Clause | Michael Bui |
-| `timezone` | ^0.9.3 | BSD-3-Clause | Dart Team |
-| `equatable` | ^2.0.5 | MIT | Felix Angelov |
+| `flutter_riverpod` | 2.6.1 | MIT | Remi Rousselet |
+| `riverpod` | 2.6.1 | MIT | Remi Rousselet |
+| `go_router` | 14.8.1 | BSD-3-Clause | Flutter Authors |
+| `drift` | 2.20.0 | MIT | Simon Binder |
+| `sqlite3` | 3.5.2 | MIT | Simon Binder |
+| `sqlite3_flutter_libs` | 0.5.42 | MIT | Simon Binder |
+| `path_provider` | 2.1.3 | BSD-3-Clause | Flutter Authors |
+| `path` | 1.9.0 | BSD-3-Clause | Dart Team |
+| `shared_preferences` | 2.2.3 | BSD-3-Clause | Flutter Authors |
+| `flutter_secure_storage` | 9.2.4 | BSD-3-Clause | German Saprykin |
+| `intl` | 0.19.0 | BSD-3-Clause | Dart Team |
+| `google_fonts` | 6.2.1 | Apache-2.0 | Google LLC |
+| `adhan_dart` | 2.0.1 | MIT | Batuhan Kucukali |
+| `flutter_compass` | 0.8.1 | MIT | Nathan Miller |
+| `geolocator` | 13.0.4 | MIT | Baseflow |
+| `just_audio` | 0.9.46 | Apache-2.0 | Ryan Heise |
+| `audio_session` | 0.1.25 | MIT | Ryan Heise |
+| `flutter_local_notifications` | 17.2.4 | BSD-3-Clause | Michael Bui |
+| `timezone` | 0.9.4 | BSD-2-Clause | Timezone Project Authors |
+| `flutter_lints` | 4.0.0 | BSD-3-Clause | Google LLC |
+
+---
+
+## 4. Audio Streaming Architecture (V1 Scope Isolation)
+- **Bundled Audio Files in APK:** **EXACTLY ZERO (0)** (verified by zip archive inspection).
+- **Service Layer Status:** Low-level download and playback services exist in `lib/core/services/` for testing purposes, but are **NOT wired to any presentation widgets** in `quran_reader_screen.dart` or `quran_home_screen.dart`.
+- **Third-Party CDN Assessment:** Community CDN endpoints (`server13.mp3quran.net`, `everyayah.com`) and contemporary reciters (Sheikh Mishary Alafasy) lack written commercial redistribution agreements.
+- **V1 Distribution Scope:** Audio streaming is formally **DEFERRED** from V1 release. The app contains no user-facing audio controls or playback buttons.
+
+---
+*Notice: This registry represents a software engineering provenance and licensing audit based on source code, repository metadata, and binary inspection. It does not constitute formal legal counsel.*

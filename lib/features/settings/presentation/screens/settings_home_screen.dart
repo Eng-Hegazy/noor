@@ -269,8 +269,8 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'النص القرآني برواية حفص عن عاصم معتمد ومحفوظ حرفياً من مشروع تنزيل (tanzil.net) بموجب رخصة المشاع الإبداعي 3.0 (CC BY 3.0) مع الامتثال لشروط الإسناد وعدم التعديل.'
-                      : 'Holy Quran Arabic text in Hafs recitation sourced from Tanzil Project (tanzil.net) under Creative Commons Attribution 3.0 (CC BY 3.0), preserved verbatim without modification.',
+                      ? 'النص القرآني برواية حفص عن عاصم محفوظ حرفياً من مشروع تنزيل (https://tanzil.net) بموجب رخصة المشاع الإبداعي 3.0 (CC BY 3.0). حقوق النشر © 2007-2024 مشروع تنزيل. النص القرآني غير قابل للتعديل.'
+                      : 'Holy Quran Arabic text in Hafs recitation sourced from Tanzil Project (https://tanzil.net) under Creative Commons Attribution 3.0 (CC BY 3.0). Copyright © 2007-2024 Tanzil Project. Preserved verbatim without modification.',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -291,8 +291,8 @@ class SettingsHomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isArabic
-                      ? 'ترجمة معاني القرآن الكريم بالإنجليزية بقلم محمد مارمادوك بيكثول (1930) المعتمدة من الأزهر الشريف والواقعة في الملك العام (Public Domain) دون قيود تجارية أو حقوق نسخ.'
-                      : 'The Meaning of the Glorious Koran translation by Mohammed Marmaduke Pickthall (1930), approved by Al-Azhar and in the Public Domain worldwide, free of commercial restrictions.',
+                      ? 'ترجمة معاني القرآن الكريم بقلم محمد مارمادوك بيكثول (1930) المعتمدة من الأزهر الشريف، واقعة في الملك العام في الدول ذات مدة حماية 70 عاماً بعد وفاة المؤلف أو أقل (تشمل أمريكا وبريطانيا والاتحاد الأوروبي ومصر والسعودية). منقولة عن موقع تنزيل (en.pickthall).'
+                      : 'The Meaning of the Glorious Koran (1930) translated by Mohammed Marmaduke Pickthall, approved by Al-Azhar; public domain in jurisdictions with copyright terms of Life+70 or less (including US, UK, EU, MENA). Sourced from Tanzil.net (en.pickthall).',
                   style: AppTypography.bodySmall(context),
                 ),
                 const SizedBox(height: AppSpacing.md),

@@ -1,36 +1,57 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "project": "NOOR",
+  "packageIdentity": "org.noor.noor",
   "version": "1.0.0",
   "auditDate": "2026-10-10",
   "targetDistribution": "Commercial Closed-Source Mobile Application",
+  "releaseVerdict": "READY FOR COMMERCIAL RELEASE — WITH DOCUMENTED SCOPE",
+  "geographicScope": "Jurisdictions with copyright terms of Life+70 or less (United States, United Kingdom, European Union, Canada, Australia, India, Saudi Arabia, Egypt, UAE). Excludes jurisdictions with terms exceeding Life+80 years where shorter-term rule does not apply (notably Mexico).",
   "assets": [
     {
       "filePath": "assets/database/noor.sqlite",
       "contentType": "Quran Arabic Text (Uthmani Hafs)",
-      "upstreamSource": "Tanzil Project (tanzil.net)",
+      "upstreamSource": "Tanzil Project (https://tanzil.net)",
       "author": "Tanzil Project Scholars",
       "license": "CC BY 3.0",
+      "licenseDocUrl": "https://tanzil.net/docs/Text_License",
+      "copyrightNotice": "Tanzil Quran Text Copyright (C) 2007-2024 Tanzil Project",
       "commercialRedistribution": true,
       "offlineBundling": true,
       "modificationPermitted": false,
-      "requiredAttribution": "Quran Arabic text provided by Tanzil Project (https://tanzil.net) under CC BY 3.0. Preserved verbatim.",
+      "requiredAttribution": "Quran Arabic text provided by Tanzil Project (https://tanzil.net) under CC BY 3.0. Preserved verbatim without modification.",
       "clearanceStatus": "CLEARED"
     },
     {
       "filePath": "assets/database/en.pickthall.txt",
       "contentType": "Quran English Translation",
       "upstreamSource": "Tanzil Translation Repository (https://tanzil.net/trans/en.pickthall)",
+      "upstreamLogUrl": "https://tanzil.net/trans/log/en.pickthall",
+      "retrievalDate": "2026-10-10",
       "author": "Mohammed Marmaduke Pickthall (1875-1936)",
       "publicationYear": 1930,
-      "license": "Public Domain",
+      "edition": "The Meaning of the Glorious Koran (1930 first edition text, without later third-party copyrighted annotations)",
+      "license": "Public Domain (Life+70 jurisdictions: US, UK, EU, MENA, Australia, Canada, India)",
       "sha256": "4AABBFA9D96796F5A6B0217D2C39DCE1A3084F772BF6F2650E37082A774E3CC7",
+      "sizeBytes": 864918,
       "verseCount": 6236,
       "surahCount": 114,
       "commercialRedistribution": true,
       "offlineBundling": true,
       "modificationPermitted": true,
-      "requiredAttribution": "Translation by Mohammed Marmaduke Pickthall (1930), Public Domain worldwide.",
+      "requiredAttribution": "Translation by Mohammed Marmaduke Pickthall (1930), approved by Al-Azhar. Sourced from Tanzil.net (en.pickthall).",
+      "licensingNotes": "Tanzil's CC BY 3.0 license does not apply to translations. Tanzil terms state translations are for non-commercial reference and disclaims translation rights. Legal basis rests solely on statutory public domain expiration under national laws. Unresolved in jurisdictions exceeding Life+80 years (e.g. Mexico Life+100).",
+      "clearanceStatus": "CLEARED_WITH_DOCUMENTED_SCOPE"
+    },
+    {
+      "filePath": "assets/database/manifest.json",
+      "contentType": "Seed Database Pipeline Metadata",
+      "upstreamSource": "NOOR Content Pipeline",
+      "license": "MIT",
+      "sha256": "D81E4955DEBF0F27A70ECF919C170DDC32AF7F0A9422B6465125F0B6BA8C1BEB",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": true,
       "clearanceStatus": "CLEARED"
     },
     {
@@ -39,6 +60,7 @@
       "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
       "author": "Khaled Hosny",
       "license": "SIL Open Font License 1.1",
+      "sha256": "E2A47644762D16BDFB6D33E0D8DB8C6FF30BEAE84150EF5A705316BBD829455C",
       "commercialRedistribution": true,
       "offlineBundling": true,
       "modificationPermitted": true,
@@ -51,6 +73,7 @@
       "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
       "author": "Khaled Hosny",
       "license": "SIL Open Font License 1.1",
+      "sha256": "AB391C4147D054C48976E98322AD0EEFE1427AA0E0502A12A4C75D80A70CFCD7",
       "commercialRedistribution": true,
       "offlineBundling": true,
       "modificationPermitted": true,
@@ -63,10 +86,22 @@
       "upstreamSource": "Amiri Typeface Project (https://github.com/aliftype/amiri)",
       "author": "Khaled Hosny",
       "license": "SIL Open Font License 1.1",
+      "sha256": "CFCCB794268E7D573D857E6D6A67F89CF8A053E8FFD85DFA0C8EC1BB36FC4827",
       "commercialRedistribution": true,
       "offlineBundling": true,
       "modificationPermitted": true,
       "requiredAttribution": "Amiri Typeface, Copyright (c) 2010-2022 Khaled Hosny. SIL OFL 1.1.",
+      "clearanceStatus": "CLEARED"
+    },
+    {
+      "filePath": "assets/fonts/OFL.txt",
+      "contentType": "SIL Open Font License 1.1 License Text",
+      "upstreamSource": "SIL International (http://scripts.sil.org/OFL)",
+      "license": "SIL Open Font License 1.1",
+      "sha256": "B32E3B24E2A943B8ACBF6AB8D5499BFED737D5176091B7341A8C1E7FBCDEB0FA",
+      "commercialRedistribution": true,
+      "offlineBundling": true,
+      "modificationPermitted": false,
       "clearanceStatus": "CLEARED"
     },
     {
@@ -76,8 +111,8 @@
       "license": "CC BY-SA 4.0",
       "commercialRedistribution": false,
       "action": "EXCLUDED FROM PACKAGING",
-      "clearanceStatus": "REMOVE FROM COMMERCIAL BUILD",
-      "notes": "ShareAlike copyleft contamination risk and machine-generated phonetic errors. Fully removed from release build."
+      "clearanceStatus": "REMOVED_FROM_BUILD",
+      "notes": "ShareAlike copyleft contamination risk. Permanently removed from filesystem, assets manifest, and release binary."
     },
     {
       "filePath": "assets/database/en.sahih.txt",
@@ -86,9 +121,9 @@
       "author": "Abul Qasim Publishing House",
       "license": "Tanzil Electronic Redistribution / Uncertified Commercial Print Copyright",
       "commercialRedistribution": false,
-      "action": "REPLACED BY PICKTHALL (PUBLIC DOMAIN)",
-      "clearanceStatus": "REMOVE FROM COMMERCIAL BUILD",
-      "notes": "Replaced with Marmaduke Pickthall (1930) which is 100% Public Domain worldwide."
+      "action": "REPLACED BY PICKTHALL",
+      "clearanceStatus": "REMOVED_FROM_BUILD",
+      "notes": "Replaced with Marmaduke Pickthall (1930) which is in the public domain across Life+70 jurisdictions."
     }
   ]
 }
