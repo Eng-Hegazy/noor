@@ -12,6 +12,11 @@ class Bookmarks extends Table {
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
   TextColumn get note => text().nullable()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {contentId},
+      ];
 }
 
 /// Khatmah (complete Qur'an read-through) progress tracking.

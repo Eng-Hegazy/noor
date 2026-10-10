@@ -98,7 +98,7 @@ class HomeScreen extends ConsumerWidget {
               juzNumber: info.juzNumber,
               pageNumber: info.pageNumber,
               onResume: () {
-                context.go('/quran/reader?surah=${info.surahNumber}&ayah=${info.ayahNumber}');
+                context.push('/quran/reader?surah=${info.surahNumber}&ayah=${info.ayahNumber}');
               },
             ),
             loading: () => const ContinueReadingCard(),

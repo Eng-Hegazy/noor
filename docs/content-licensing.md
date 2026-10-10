@@ -29,5 +29,23 @@ This document registers the strict legal provenance, licensing models, commercia
 * **Legal Suitability**: Under CC BY 4.0, users are legally permitted to share, copy, redistribute, remix, and build upon the material in any medium or format for **any purpose, including commercial applications and app stores**, provided that appropriate attribution is maintained and license terms are indicated.
 * **Corpus Scope**: Complete 114 Surahs, 6,236 Ayahs.
 * **Phonetic Standard**: Rigorous Latin transliteration of the Hafs narration from Asim (e.g. `Bismi Allahi alrrahmani alrraheemi`, `Alhamdu lillahi rabbi alAAalameena`).
-* **Integrity SHA-256**: `24064dae0ef39f1870dc3d2caa39e5fd4bc75320c37214031cf94aa67bb83875`
 * **App Attribution**: Prominently displayed in **Settings → Content Integrity & Legal Licensing** and in the documentation.
+
+---
+
+## 3. Audio Licensure & External Download Policy
+
+NOOR enforces a strict non-bundling policy for Quranic recitation audio:
+- **Zero Audio Bundling in Binary**: No audio files (MP3, AAC, OGG) are included within the release APK or IPA. This guarantees APK size optimization and strictly preserves user storage autonomy.
+- **On-Demand User Download**: Recitation audio is retrieved exclusively upon explicit user action and stored in the app's sandboxed document directory (`noor_audio/<reciter_id>/<surah_num>.mp3`).
+- **Verified Rights & Reciters**:
+  1. **Sheikh Mahmoud Khalil Al-Husary (محمود خليل الحصري - مرتل)**:
+     - Historical 1960s Egyptian Radio recitation (Murattal).
+     - Under Egyptian Intellectual Property Law No. 82 of 2002 (Article 167), performer economic rights endure for 50 years computed from the year performance took place or was first recorded. Historical broadcasts older than 50 years are part of public domain Islamic heritage.
+  2. **Sheikh AbdulBaset AbdulSamad (عبد الباسط عبد الصمد - مرتل)**:
+     - 1960s Egyptian Radio Murattal recitation.
+     - Public domain heritage under Law 82/2002 Art. 167.
+  3. **Sheikh Mishary Rashid Alafasy (مشاري راشد العفاسي - مرتل)**:
+     - Open religious distribution made available via EveryMuslim and public educational Quran servers for non-exclusive personal playback.
+- **Local Storage Management**: Users retain full control to delete downloaded audio packs at any time from device storage.
+

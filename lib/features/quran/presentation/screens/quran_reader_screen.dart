@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +38,10 @@ class QuranReaderScreen extends ConsumerStatefulWidget {
 
 class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   late int _currentSurahNumber;
+  late int _targetAyahNumber;
   late ScrollController _scrollController;
+  final Map<int, GlobalKey> _ayahKeys = {};
+  Timer? _scrollDebounceTimer;
   List<Ayah> _ayahs = [];
   Map<int, String> _translations = {};
   Map<int, String> _transliterations = {};
@@ -57,20 +61,44 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   void initState() {
     super.initState();
     _currentSurahNumber = widget.initialSurahNumber;
+    _targetAyahNumber = widget.initialAyahNumber;
     _scrollController = ScrollController();
-    _loadSurah(_currentSurahNumber);
+    _scrollController.addListener(_onScrollDebounced);
+    _loadSurah(_currentSurahNumber, targetAyahNumber: _targetAyahNumber);
   }
 
   @override
   void dispose() {
+    _scrollDebounceTimer?.cancel();
+    _scrollController.removeListener(_onScrollDebounced);
     _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadSurah(int surahNumber) async {
+  void _onScrollDebounced() {
+    if (!_scrollController.hasClients || !_scrollController.position.isScrollingNotifier.value) return;
+    _scrollDebounceTimer?.cancel();
+    _scrollDebounceTimer = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted || _ayahs.isEmpty || !_scrollController.hasClients) return;
+      final scrollOffset = _scrollController.offset;
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      if (maxScroll <= 0) return;
+      final fraction = (scrollOffset / maxScroll).clamp(0.0, 1.0);
+      final estimatedAyahIndex = (fraction * (_ayahs.length - 1)).round();
+      final currentAyah = _ayahs[estimatedAyahIndex].ayahNumberInSurah;
+      ref.read(lastReadAyahProvider.notifier).saveLastRead(
+            surahNumber: _currentSurahNumber,
+            ayahNumber: currentAyah,
+          );
+    });
+  }
+
+  Future<void> _loadSurah(int surahNumber, {int targetAyahNumber = 1}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _targetAyahNumber = targetAyahNumber;
+      _ayahKeys.clear();
     });
 
     try {
@@ -113,10 +141,10 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         }
       }
 
-      // Save last read position in SQLite
-      await repo.saveLastRead(
+      // Save last read position in SQLite and notify listeners
+      await ref.read(lastReadAyahProvider.notifier).saveLastRead(
         surahNumber: surahNumber,
-        ayahNumber: widget.initialAyahNumber,
+        ayahNumber: targetAyahNumber,
       );
 
       if (mounted) {
@@ -131,10 +159,38 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           _isLoading = false;
         });
 
-        // Scroll back to top on surah switch
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(0);
-        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          if (targetAyahNumber > 1) {
+            final key = _ayahKeys[targetAyahNumber];
+            if (key?.currentContext != null) {
+              Scrollable.ensureVisible(
+                key!.currentContext!,
+                duration: const Duration(milliseconds: 300),
+                alignment: 0.1,
+              );
+            } else {
+              final total = _ayahs.isNotEmpty ? _ayahs.length : 1;
+              final fraction = (targetAyahNumber - 1) / total;
+              final maxScroll = _scrollController.position.maxScrollExtent;
+              _scrollController.jumpTo((fraction * maxScroll).clamp(0.0, maxScroll));
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final retryKey = _ayahKeys[targetAyahNumber];
+                if (retryKey?.currentContext != null) {
+                  Scrollable.ensureVisible(
+                    retryKey!.currentContext!,
+                    duration: const Duration(milliseconds: 200),
+                    alignment: 0.1,
+                  );
+                }
+              });
+            }
+          } else {
+            if (_scrollController.hasClients && _scrollController.offset != 0) {
+              _scrollController.jumpTo(0);
+            }
+          }
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -201,7 +257,9 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      '${_surahMetadata?.nameArabic ?? ''} • ${ayah.surahNumber}:${ayah.ayahNumberInSurah}',
+                      isArabic
+                          ? 'سُورَةُ ${_surahMetadata?.nameArabic ?? ""} • الآية ${ayah.ayahNumberInSurah}'
+                          : 'Surah ${_surahMetadata?.nameTransliteration ?? ""} • Ayah ${ayah.ayahNumberInSurah}',
                       style: AppTypography.cardTitle(context),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -214,6 +272,34 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     const SizedBox(height: AppSpacing.md),
                     ListTile(
                       leading: Icon(
+                        Icons.bookmark_added_outlined,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                      ),
+                      title: Text(
+                        isArabic ? 'تحديد كآخر موضع قراءة' : 'Set as Last Read Position',
+                      ),
+                      onTap: () async {
+                        await ref.read(lastReadAyahProvider.notifier).saveLastRead(
+                          surahNumber: ayah.surahNumber,
+                          ayahNumber: ayah.ayahNumberInSurah,
+                        );
+                        if (context.mounted) {
+                          Navigator.pop(sheetContext);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isArabic
+                                    ? 'تم حفظ آخر موضع قراءة: الآية ${ayah.ayahNumberInSurah}'
+                                    : 'Last read saved: Ayah ${ayah.ayahNumberInSurah}',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
                         isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined,
                         color: isDark ? AppColors.gold : AppColors.tealPrimary,
                       ),
@@ -224,9 +310,9 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                       ),
                       onTap: () async {
                         if (isBookmarked) {
-                          await repo.removeBookmark(ayah.contentId);
+                          await ref.read(bookmarksProvider.notifier).removeBookmark(ayah.contentId);
                         } else {
-                          await repo.addBookmark(contentId: ayah.contentId);
+                          await ref.read(bookmarksProvider.notifier).addBookmark(contentId: ayah.contentId);
                         }
                         if (context.mounted) {
                           Navigator.pop(sheetContext);
@@ -491,6 +577,10 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   }
 
   Widget _buildReaderBody(BuildContext context, bool isArabic, bool isDark) {
+    final bookmarks = ref.watch(bookmarksProvider);
+    final bookmarkedContentIds =
+        bookmarks.map((b) => b.contentId).toSet();
+
     // Canonical Basmala rules:
     // Surah 1: Basmala IS Verse 1. Header does not show separate Basmala banner.
     // Surah 9 (At-Tawbah): NO Basmala anywhere.
@@ -512,6 +602,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         }
 
         final ayah = _ayahs[index - 1];
+        final isBookmarked = bookmarkedContentIds.contains(ayah.contentId);
         final previousAyah = index > 1 ? _ayahs[index - 2] : null;
 
         // Check if page boundary was crossed
@@ -521,6 +612,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final transliteration = _transliterations[ayah.ayahNumberInSurah] ?? '';
 
         return Column(
+          key: _ayahKeys.putIfAbsent(ayah.ayahNumberInSurah, () => GlobalKey()),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (isPageBoundary)
@@ -536,7 +628,16 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  color: isDark ? AppColors.darkSurface.withValues(alpha: 0.5) : AppColors.lightSurfaceSubtle.withValues(alpha: 0.4),
+                  border: isBookmarked
+                      ? Border.all(color: AppColors.gold, width: 1.5)
+                      : null,
+                  color: isBookmarked
+                      ? (isDark
+                          ? AppColors.gold.withValues(alpha: 0.12)
+                          : AppColors.gold.withValues(alpha: 0.08))
+                      : (isDark
+                          ? AppColors.darkSurface.withValues(alpha: 0.5)
+                          : AppColors.lightSurfaceSubtle.withValues(alpha: 0.4)),
                 ),
                 child: isArabic
                     // ------------------ ARABIC MODE ------------------
@@ -557,9 +658,22 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                   alignment: PlaceholderAlignment.middle,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                    child: AyahRosette(
-                                      ayahNumber: ayah.ayahNumberInSurah,
-                                      size: 26,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (isBookmarked) ...[
+                                          const Icon(
+                                            Icons.bookmark,
+                                            color: AppColors.gold,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        AyahRosette(
+                                          ayahNumber: ayah.ayahNumberInSurah,
+                                          size: 26,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -623,13 +737,22 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                     color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
-                                  child: Text(
-                                    '${ayah.ayahNumberInSurah}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isBookmarked) ...[
+                                        const Icon(Icons.bookmark, color: AppColors.gold, size: 14),
+                                        const SizedBox(width: 3),
+                                      ],
+                                      Text(
+                                        '${ayah.ayahNumberInSurah}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 Expanded(
@@ -808,7 +931,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           if (_prevSurahMetadata != null)
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => _loadSurah(_currentSurahNumber - 1),
+                onPressed: () => _loadSurah(_currentSurahNumber - 1, targetAyahNumber: 1),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                   shape: RoundedRectangleBorder(
@@ -822,7 +945,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 label: Text(
                   isArabic
                       ? 'السابقة: ${_prevSurahMetadata!.nameArabic}'
-                      : 'Prev: ${_prevSurahMetadata!.nameEnglish}',
+                      : 'Prev: ${_prevSurahMetadata!.nameTransliteration}',
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -836,7 +959,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           if (_nextSurahMetadata != null)
             Expanded(
               child: ElevatedButton.icon(
-                onPressed: () => _loadSurah(_currentSurahNumber + 1),
+                onPressed: () => _loadSurah(_currentSurahNumber + 1, targetAyahNumber: 1),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.tealPrimary,
                   foregroundColor: Colors.white,
@@ -852,7 +975,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 label: Text(
                   isArabic
                       ? 'التالية: ${_nextSurahMetadata!.nameArabic}'
-                      : 'Next: ${_nextSurahMetadata!.nameEnglish}',
+                      : 'Next: ${_nextSurahMetadata!.nameTransliteration}',
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

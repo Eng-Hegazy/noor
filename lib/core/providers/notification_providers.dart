@@ -119,16 +119,18 @@ class NotificationPreferencesNotifier extends StateNotifier<NotificationPreferen
 
     for (final (_, key, time, name) in prayers) {
       final enabled = state.preferences[key] ?? true;
-      if (enabled) {
-        await notifService.schedulePrayerNotification(
-          prayerName: key,
-          time: time,
-          title: 'Time for $name Prayer',
-          body: 'It is time for the $name prayer in ${location.cityName}.',
-        );
-      } else {
-        await notifService.cancelPrayerNotification(key);
-      }
+      try {
+        if (enabled) {
+          await notifService.schedulePrayerNotification(
+            prayerName: key,
+            time: time,
+            title: 'Time for $name Prayer',
+            body: 'It is time for the $name prayer in ${location.cityName}.',
+          );
+        } else {
+          await notifService.cancelPrayerNotification(key);
+        }
+      } catch (_) {}
     }
   }
 

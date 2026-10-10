@@ -40,20 +40,75 @@ class LastReadInfo {
   final int pageNumber;
 }
 
-final lastReadAyahProvider = FutureProvider<LastReadInfo>((ref) async {
+class BookmarksNotifier extends StateNotifier<List<Bookmark>> {
+  BookmarksNotifier(this._repo) : super(const []) {
+    load();
+  }
+
+  final DatabaseQuranRepository _repo;
+
+  Future<void> load() async {
+    final list = await _repo.getBookmarks();
+    if (mounted) {
+      state = list;
+    }
+  }
+
+  Future<void> addBookmark({required String contentId, String? note}) async {
+    await _repo.addBookmark(contentId: contentId, note: note);
+    await load();
+  }
+
+  Future<void> removeBookmark(String contentId) async {
+    await _repo.removeBookmark(contentId);
+    await load();
+  }
+}
+
+final bookmarksProvider = StateNotifierProvider<BookmarksNotifier, List<Bookmark>>((ref) {
   final repo = ref.watch(quranRepositoryProvider);
-  final lastRead = await repo.getLastRead();
-  final surahNum = lastRead?.lastReadSurah ?? 1;
-  final ayahNum = lastRead?.lastReadAyah ?? 1;
-  final surah = await repo.getSurahMetadata(surahNum);
-  final ayahMeta = await repo.getAyahMetadata(surahNum, ayahNum);
-  return LastReadInfo(
-    surahNumber: surahNum,
-    ayahNumber: ayahNum,
-    surahNameArabic: surah?.nameArabic ?? 'الفاتحة',
-    surahNameEnglish: surah?.nameTransliteration ?? 'Al-Fatihah',
-    juzNumber: ayahMeta?.juz ?? 1,
-    pageNumber: ayahMeta?.page ?? 1,
-  );
+  return BookmarksNotifier(repo);
+});
+
+class LastReadNotifier extends StateNotifier<AsyncValue<LastReadInfo>> {
+  LastReadNotifier(this._repo) : super(const AsyncValue.loading()) {
+    load();
+  }
+
+  final DatabaseQuranRepository _repo;
+
+  Future<void> load() async {
+    try {
+      final lastRead = await _repo.getLastRead();
+      final surahNum = lastRead?.lastReadSurah ?? 1;
+      final ayahNum = lastRead?.lastReadAyah ?? 1;
+      final surah = await _repo.getSurahMetadata(surahNum);
+      final ayahMeta = await _repo.getAyahMetadata(surahNum, ayahNum);
+      if (mounted) {
+        state = AsyncValue.data(LastReadInfo(
+          surahNumber: surahNum,
+          ayahNumber: ayahNum,
+          surahNameArabic: surah?.nameArabic ?? 'الفاتحة',
+          surahNameEnglish: surah?.nameTransliteration ?? 'Al-Fatihah',
+          juzNumber: ayahMeta?.juz ?? 1,
+          pageNumber: ayahMeta?.page ?? 1,
+        ),);
+      }
+    } catch (e, st) {
+      if (mounted) {
+        state = AsyncValue.error(e, st);
+      }
+    }
+  }
+
+  Future<void> saveLastRead({required int surahNumber, required int ayahNumber}) async {
+    await _repo.saveLastRead(surahNumber: surahNumber, ayahNumber: ayahNumber);
+    await load();
+  }
+}
+
+final lastReadAyahProvider = StateNotifierProvider<LastReadNotifier, AsyncValue<LastReadInfo>>((ref) {
+  final repo = ref.watch(quranRepositoryProvider);
+  return LastReadNotifier(repo);
 });
 

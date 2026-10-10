@@ -33,7 +33,6 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
   List<db.Surah> _allSurahs = [];
   List<db.Surah> _filteredSurahs = [];
   List<Ayah> _matchingAyahs = [];
-  List<db.Bookmark> _bookmarks = [];
   bool _isLoading = true;
 
   @override
@@ -56,13 +55,11 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
     try {
       final repo = ref.read(quranRepositoryProvider);
       final surahs = await repo.getAllSurahs();
-      final bookmarks = await repo.getBookmarks();
 
       if (mounted) {
         setState(() {
           _allSurahs = surahs;
           _filteredSurahs = surahs;
-          _bookmarks = bookmarks;
           _isLoading = false;
         });
       }
@@ -474,11 +471,21 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  child: Text(
-                    isArabic ? 'الجزء $juzNumber' : 'Juz $juzNumber',
-                    style: AppTypography.titleMedium(context).copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isArabic ? 'الجزء $juzNumber' : 'Juz $juzNumber',
+                        style: AppTypography.titleMedium(context).copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _juzSubtitle(juzNumber, isArabic),
+                        style: AppTypography.caption(context),
+                      ),
+                    ],
                   ),
                 ),
                 Icon(
@@ -496,6 +503,15 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
     );
   }
 
+  String _juzSubtitle(int juzNumber, bool isArabic) {
+    final sNum = _firstSurahOfJuz(juzNumber);
+    final surah = _allSurahs.where((s) => s.number == sNum).firstOrNull;
+    if (surah == null) return '';
+    return isArabic
+        ? 'يبدأ بسورة ${surah.nameArabic}'
+        : 'Starts with Surah ${surah.nameTransliteration}';
+  }
+
   int _firstSurahOfJuz(int juz) {
     const juzSurahs = [
       1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 11, 12, 15, 17, 18, 21, 23, 25, 27,
@@ -507,7 +523,9 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
 
   Widget _buildBookmarksTab(BuildContext context, bool isArabic, bool isDark) {
     final l10n = AppLocalizations.of(context);
-    if (_bookmarks.isEmpty) {
+    final bookmarks = ref.watch(bookmarksProvider);
+
+    if (bookmarks.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -525,7 +543,7 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
             const SizedBox(height: AppSpacing.xs),
             Text(
               isArabic
-                  ? 'اضغط مطولاً على أي آية لحفظ فاصلة قراءة'
+                  ? 'اضغط على أي آية لحفظ فاصلة قراءة'
                   : 'Tap any ayah while reading to bookmark it',
               style: AppTypography.bodySmall(context),
             ),
@@ -536,12 +554,18 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
 
     return ListView.builder(
       padding: AppSpacing.screenPadding,
-      itemCount: _bookmarks.length,
+      itemCount: bookmarks.length,
       itemBuilder: (context, index) {
-        final b = _bookmarks[index];
+        final b = bookmarks[index];
         final parts = b.contentId.split(':');
         final surahNum = parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1;
         final ayahNum = parts.length > 2 ? int.tryParse(parts[2]) ?? 1 : 1;
+        final surah = _allSurahs.where((s) => s.number == surahNum).firstOrNull;
+
+        final surahName = isArabic
+            ? (surah != null ? 'سُورَةُ ${surah.nameArabic}' : 'سورة $surahNum')
+            : (surah != null ? 'Surah ${surah.nameTransliteration}' : 'Surah $surahNum');
+        final ayahTitle = isArabic ? 'الآية $ayahNum' : 'Ayah $ayahNum';
 
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -550,24 +574,33 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen>
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                const Icon(Icons.bookmark, color: AppColors.gold, size: 20),
+                const Icon(Icons.bookmark, color: AppColors.gold, size: 22),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  child: Text(
-                    isArabic
-                        ? 'سورة $surahNum • الآية $ayahNum'
-                        : 'Surah $surahNum • Ayah $ayahNum',
-                    style: AppTypography.bodyMedium(context).copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$surahName • $ayahTitle',
+                        style: AppTypography.bodyMedium(context).copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isArabic
+                            ? 'اضغط للمتابعة من هذه الآية'
+                            : 'Tap to resume reading from this verse',
+                        style: AppTypography.caption(context),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 20),
+                  tooltip: isArabic ? 'حذف الفاصلة' : 'Remove bookmark',
                   onPressed: () async {
-                    final repo = ref.read(quranRepositoryProvider);
-                    await repo.removeBookmark(b.contentId);
-                    await _loadData();
+                    await ref.read(bookmarksProvider.notifier).removeBookmark(b.contentId);
                   },
                 ),
               ],

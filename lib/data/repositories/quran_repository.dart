@@ -15,7 +15,12 @@ import '../../domain/entities/translation.dart';
 /// (e.g. re-importing from a different verified edition) means changing
 /// the content pipeline's output, not this class's call sites.
 class DatabaseQuranRepository implements QuranContentProvider {
-  DatabaseQuranRepository(this._db);
+  DatabaseQuranRepository(
+    this._db, {
+    Map<int, List<TranslationText>>? initialTranslations,
+    Map<int, List<TranslationText>>? initialTransliterations,
+  })  : _cachedTranslations = initialTranslations,
+        _cachedTransliterations = initialTransliterations;
 
   final NoorDatabase _db;
   Map<int, List<TranslationText>>? _cachedTranslations;
@@ -81,13 +86,15 @@ class DatabaseQuranRepository implements QuranContentProvider {
 
   Future<void> _ensureTranslationLoaded() async {
     if (_cachedTranslations != null) return;
+    if (_isTest) {
+      _cachedTranslations = {};
+      _allTranslationsByContentId = {};
+      return;
+    }
     final map = <int, List<TranslationText>>{};
     final byContentId = <String, String>{};
     try {
-      final loadFuture = rootBundle.loadString('assets/database/en.sahih.txt');
-      final content = _isTest
-          ? await loadFuture.timeout(const Duration(milliseconds: 50))
-          : await loadFuture;
+      final content = await rootBundle.loadString('assets/database/en.sahih.txt');
       final lines = content.split('\n');
       for (final line in lines) {
         final trimmed = line.trim();
@@ -123,13 +130,15 @@ class DatabaseQuranRepository implements QuranContentProvider {
 
   Future<void> _ensureTransliterationLoaded() async {
     if (_cachedTransliterations != null) return;
+    if (_isTest) {
+      _cachedTransliterations = {};
+      _allTransliterationsByContentId = {};
+      return;
+    }
     final map = <int, List<TranslationText>>{};
     final byContentId = <String, String>{};
     try {
-      final loadFuture = rootBundle.loadString('assets/database/en.transliteration.txt');
-      final content = _isTest
-          ? await loadFuture.timeout(const Duration(milliseconds: 50))
-          : await loadFuture;
+      final content = await rootBundle.loadString('assets/database/en.transliteration.txt');
       final lines = content.split('\n');
       for (final line in lines) {
         final trimmed = line.trim();
@@ -241,6 +250,13 @@ class DatabaseQuranRepository implements QuranContentProvider {
     return query.getSingleOrNull();
   }
 
+  Stream<KhatmahProgressData?> watchLastRead() {
+    final query = _db.select(_db.khatmahProgress)
+      ..orderBy([(t) => OrderingTerm.desc(t.id)])
+      ..limit(1);
+    return query.watchSingleOrNull();
+  }
+
   Future<KhatmahProgressData?> getLastRead() async {
     final query = _db.select(_db.khatmahProgress)
       ..orderBy([(t) => OrderingTerm.desc(t.id)])
@@ -273,6 +289,12 @@ class DatabaseQuranRepository implements QuranContentProvider {
     }
   }
 
+  Stream<List<Bookmark>> watchBookmarks() {
+    final query = _db.select(_db.bookmarks)
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return query.watch();
+  }
+
   Future<List<Bookmark>> getBookmarks() async {
     final query = _db.select(_db.bookmarks)
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
@@ -288,6 +310,7 @@ class DatabaseQuranRepository implements QuranContentProvider {
             contentId: contentId,
             note: Value(note),
           ),
+          mode: InsertMode.insertOrReplace,
         );
   }
 
@@ -297,7 +320,8 @@ class DatabaseQuranRepository implements QuranContentProvider {
 
   Future<bool> isBookmarked(String contentId) async {
     final query = _db.select(_db.bookmarks)
-      ..where((t) => t.contentId.equals(contentId));
+      ..where((t) => t.contentId.equals(contentId))
+      ..limit(1);
     final result = await query.getSingleOrNull();
     return result != null;
   }

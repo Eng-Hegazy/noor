@@ -301,9 +301,11 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
                                 await ref
                                     .read(appSettingsProvider.notifier)
                                     .setCalculationMethod(city.defaultCalculationMethod);
-                                await ref
-                                    .read(notificationPreferencesProvider.notifier)
-                                    .syncSchedule();
+                                try {
+                                  await ref
+                                      .read(notificationPreferencesProvider.notifier)
+                                      .syncSchedule();
+                                } catch (_) {}
                                 if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
                                 }

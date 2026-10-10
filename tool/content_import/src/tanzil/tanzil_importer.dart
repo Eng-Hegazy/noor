@@ -306,7 +306,8 @@ class TanzilImporter {
         id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
         content_id TEXT NOT NULL REFERENCES religious_content_items (content_id),
         created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-        note TEXT
+        note TEXT,
+        UNIQUE (content_id)
       );
 
       CREATE TABLE IF NOT EXISTS khatmah_progress (

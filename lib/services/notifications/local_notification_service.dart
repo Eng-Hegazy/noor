@@ -152,16 +152,31 @@ class LocalNotificationService implements NotificationService {
     final notificationTitle = title ?? 'Time for ${_capitalize(prayerName)}';
     final notificationBody = body ?? 'It is time for the ${_capitalize(prayerName)} prayer.';
 
-    await _plugin.zonedSchedule(
-      id,
-      notificationTitle,
-      notificationBody,
-      scheduledDate,
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        notificationTitle,
+        notificationBody,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      try {
+        await _plugin.zonedSchedule(
+          id,
+          notificationTitle,
+          notificationBody,
+          scheduledDate,
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (_) {}
+    }
   }
 
   @override
