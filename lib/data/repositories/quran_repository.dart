@@ -8,6 +8,7 @@ import '../database/drift/noor_database.dart';
 import '../../domain/entities/ayah.dart';
 import '../../domain/entities/content_provenance.dart';
 import '../../domain/entities/translation.dart';
+import '../services/quran_transliterator.dart';
 
 /// Reads Qur'an content from the local database and implements
 /// [QuranContentProvider]. This is the *only* concrete implementation
@@ -147,12 +148,50 @@ class DatabaseQuranRepository implements QuranContentProvider {
     int surahNumber,
   ) async {
     await _ensureTransliterationLoaded();
-    return _cachedTransliterations?[surahNumber] ?? [];
+    if (_cachedTransliterations != null &&
+        _cachedTransliterations!.containsKey(surahNumber) &&
+        _cachedTransliterations![surahNumber]!.isNotEmpty) {
+      return _cachedTransliterations![surahNumber]!;
+    }
+
+    try {
+      final ayahs = await getSurah(surahNumber);
+      final list = <TranslationText>[];
+      for (final ayah in ayahs) {
+        final text = QuranTransliterator.transliterate(ayah.arabicText);
+        final item = TranslationText(
+          contentId: ayah.contentId,
+          languageCode: 'en-translit',
+          translator: 'Phonetic Latin Transliteration',
+          text: text,
+          sourceName: 'Deterministic Phonetic Transliteration (Tanzil Uthmani)',
+          translationVersion: '1.0',
+        );
+        list.add(item);
+        _allTransliterationsByContentId?[ayah.contentId] = text;
+      }
+      _cachedTransliterations?[surahNumber] = list;
+      return list;
+    } catch (_) {
+      return _cachedTransliterations?[surahNumber] ?? [];
+    }
   }
 
   Future<String?> getTransliterationForAyah(int surahNumber, int ayahNumberInSurah) async {
     await _ensureTransliterationLoaded();
-    return _allTransliterationsByContentId?['quran:$surahNumber:$ayahNumberInSurah'];
+    final contentId = 'quran:$surahNumber:$ayahNumberInSurah';
+    if (_allTransliterationsByContentId != null &&
+        _allTransliterationsByContentId!.containsKey(contentId)) {
+      return _allTransliterationsByContentId![contentId];
+    }
+    try {
+      final ayah = await getAyah(surahNumber, ayahNumberInSurah);
+      final text = QuranTransliterator.transliterate(ayah.arabicText);
+      _allTransliterationsByContentId?[contentId] = text;
+      return text;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<String?> getTranslationForAyah(int surahNumber, int ayahNumberInSurah) async {

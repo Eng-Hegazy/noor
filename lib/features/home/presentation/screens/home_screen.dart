@@ -51,7 +51,27 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: NoorAppBar(
-        title: Text(l10n.appName),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/noor_emblem_trans.png',
+              height: 28,
+              width: 28,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              l10n.appName,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                letterSpacing: 1.5,
+                color: isDark ? AppColors.gold : AppColors.tealPrimary,
+              ),
+            ),
+          ],
+        ),
         showSettings: true,
       ),
       body: ListView(

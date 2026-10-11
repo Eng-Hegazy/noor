@@ -12,6 +12,9 @@ import '../../../../core/widgets/ayah_rosette.dart';
 import '../../../../core/widgets/page_boundary_divider.dart';
 import '../../../../data/database/drift/noor_database.dart' as db;
 import '../../../../domain/entities/ayah.dart';
+import '../../../../core/accessibility/accessible_tap_target.dart';
+import '../../application/quran_audio_controller.dart';
+import '../widgets/quran_audio_player_bar.dart';
 
 /// The accessible Verse-Flow Qur'an reader screen.
 ///
@@ -44,12 +47,14 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   Timer? _scrollDebounceTimer;
   List<Ayah> _ayahs = [];
   Map<int, String> _translations = {};
+  Map<int, String> _transliterations = {};
   db.Surah? _surahMetadata;
   db.Surah? _prevSurahMetadata;
   db.Surah? _nextSurahMetadata;
   bool _isLoading = true;
   String? _errorMessage;
   bool? _showTranslationOverride;
+  bool _showTransliteration = false;
   bool _showArabicInEnglishMode = true;
   double _fontSize = 24.0;
 
@@ -129,6 +134,19 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         }
       }
 
+      // Load transliterations for this surah
+      final translitList = await repo.getTransliterationsForSurah(surahNumber);
+      final translitMap = <int, String>{};
+      for (final t in translitList) {
+        final parts = t.contentId.split(':');
+        if (parts.length >= 3) {
+          final aNum = int.tryParse(parts[2]);
+          if (aNum != null) {
+            translitMap[aNum] = t.text;
+          }
+        }
+      }
+
       // Save last read position in SQLite and notify listeners
       await ref.read(lastReadAyahProvider.notifier).saveLastRead(
         surahNumber: surahNumber,
@@ -140,6 +158,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           _currentSurahNumber = surahNumber;
           _ayahs = ayahs;
           _translations = transMap;
+          _transliterations = translitMap;
           _surahMetadata = metadata;
           _prevSurahMetadata = prev;
           _nextSurahMetadata = next;
@@ -339,6 +358,31 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         }
                       },
                     ),
+                    if (_transliterations[ayah.ayahNumberInSurah] != null)
+                      ListTile(
+                        leading: Icon(
+                          Icons.record_voice_over_outlined,
+                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                        ),
+                        title: Text(isArabic ? 'نسخ النطق باللاتينية' : 'Copy Pronunciation'),
+                        onTap: () async {
+                          final text = _transliterations[ayah.ayahNumberInSurah]!;
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (context.mounted) {
+                            Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isArabic
+                                      ? 'تم نسخ النطق إلى الحافظة'
+                                      : 'Pronunciation copied to clipboard',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                      ),
                     if (_translations[ayah.ayahNumberInSurah] != null)
                       ListTile(
                         leading: Icon(
@@ -459,6 +503,20 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           ],
         ),
         actions: [
+          // Transliteration toggle button
+          IconButton(
+            icon: Icon(
+              _showTransliteration ? Icons.record_voice_over : Icons.record_voice_over_outlined,
+              color: _showTransliteration ? AppColors.gold : null,
+              size: 20,
+            ),
+            tooltip: isArabic ? 'نطق الآيات باللاتينية' : 'Toggle Pronunciation',
+            onPressed: () {
+              setState(() {
+                _showTransliteration = !_showTransliteration;
+              });
+            },
+          ),
           if (isArabic) ...[
             // Arabic mode: Toggle English translation
             IconButton(
@@ -522,6 +580,67 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                   ),
                 )
               : _buildReaderBody(context, isArabic, isDark, showTranslation),
+      bottomSheet: QuranAudioPlayerBar(
+        surahNumber: _currentSurahNumber,
+        surahName: surahTitle,
+      ),
+      bottomNavigationBar: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurfaceSubtle : Colors.white,
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+            ),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '$_currentSurahNumber:${_ayahs.isNotEmpty ? _ayahs.first.ayahNumberInSurah : 1}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: isDark ? AppColors.gold : AppColors.tealPrimary,
+              ),
+            ),
+            Consumer(
+              builder: (context, ref, _) {
+                final audioState = ref.watch(quranAudioControllerProvider);
+                final audioCtrl = ref.read(quranAudioControllerProvider.notifier);
+                final isCurrentSurahPlaying =
+                    audioState.currentSurahNumber == _currentSurahNumber && audioState.isPlaying;
+
+                return AccessibleTapTarget(
+                  semanticLabel: isCurrentSurahPlaying
+                      ? (isArabic ? 'إيقاف التلاوة' : 'Pause recitation')
+                      : (isArabic ? 'تشغيل التلاوة' : 'Play recitation'),
+                  onTap: () => audioCtrl.togglePlayPause(_currentSurahNumber),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: const BoxDecoration(
+                      color: AppColors.gold,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isCurrentSurahPlaying ? Icons.pause : Icons.play_arrow,
+                      color: AppColors.tealPrimary,
+                      size: 22,
+                    ),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.format_size, size: 20),
+              tooltip: isArabic ? 'حجم الخط' : 'Font Size',
+              onPressed: _showFontSizeDialog,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -563,6 +682,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final bool isPageBoundary = previousAyah != null && ayah.page != previousAyah.page;
         final displayText = _getDisplayArabicText(ayah);
         final translation = _translations[ayah.ayahNumberInSurah];
+        final transliteration = _transliterations[ayah.ayahNumberInSurah];
 
         return Column(
           key: _ayahKeys.putIfAbsent(ayah.ayahNumberInSurah, () => GlobalKey()),
@@ -636,6 +756,57 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                             textDirection: TextDirection.rtl,
                           ),
 
+                          // Distinct Pronunciation / Transliteration in Arabic mode
+                          if (_showTransliteration && transliteration != null && transliteration.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.18),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    margin: const EdgeInsets.only(right: 8, top: 2),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? AppColors.gold.withValues(alpha: 0.2)
+                                          : AppColors.tealPrimary.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'نطق',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      transliteration,
+                                      style: TextStyle(
+                                        fontStyle: FontStyle.italic,
+                                        fontSize: (_fontSize * 0.55).clamp(12.0, 17.0),
+                                        height: 1.45,
+                                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                      ),
+                                      textDirection: TextDirection.ltr,
+                                      textAlign: TextAlign.left,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
                           // Optional Translation in Arabic mode
                           if (showTranslation && translation != null && translation.isNotEmpty) ...[
                             const SizedBox(height: 6),
@@ -696,9 +867,60 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                             ),
                           ],
 
-                          // 2. English Translation (Pickthall 1930, Public Domain)
+                          // 2. Transliteration in English mode (Phonetic pronunciation)
+                          if (_showTransliteration && transliteration != null && transliteration.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.18),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    margin: const EdgeInsets.only(right: 8, top: 2),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? AppColors.gold.withValues(alpha: 0.2)
+                                          : AppColors.tealPrimary.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'Phonetic',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      transliteration,
+                                      style: TextStyle(
+                                        fontStyle: FontStyle.italic,
+                                        fontSize: (_fontSize * 0.58).clamp(13.0, 18.0),
+                                        height: 1.45,
+                                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                      ),
+                                      textDirection: TextDirection.ltr,
+                                      textAlign: TextAlign.left,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          // 3. English Translation (Pickthall 1930, Public Domain)
                           if (showTranslation && translation != null && translation.isNotEmpty) ...[
-                            if (_showArabicInEnglishMode) const SizedBox(height: 10),
+                            if (_showArabicInEnglishMode || _showTransliteration) const SizedBox(height: 8),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -841,6 +1063,89 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
             ],
             const SizedBox(height: 8),
           ],
+          // View Mode Selector Chips (Arabic | Translation | Transliteration)
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                // Arabic Chip (toggles Arabic in English mode; always active indicator in Arabic mode)
+                FilterChip(
+                  key: const Key('chip_arabic'),
+                  label: Text(
+                    isArabic ? 'النص القرآني' : 'Arabic',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: (isArabic || _showArabicInEnglishMode)
+                          ? (isDark ? Colors.black : Colors.white)
+                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                    ),
+                  ),
+                  selected: isArabic || _showArabicInEnglishMode,
+                  selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  checkmarkColor: isDark ? Colors.black : Colors.white,
+                  showCheckmark: true,
+                  onSelected: isArabic
+                      ? null
+                      : (val) {
+                          setState(() {
+                            _showArabicInEnglishMode = val;
+                          });
+                        },
+                ),
+                // Translation Chip
+                FilterChip(
+                  key: const Key('chip_translation'),
+                  label: Text(
+                    isArabic ? 'الترجمة الإنجليزية' : 'Translation',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _resolvedShowTranslation(isArabic)
+                          ? (isDark ? Colors.black : Colors.white)
+                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                    ),
+                  ),
+                  selected: _resolvedShowTranslation(isArabic),
+                  selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  checkmarkColor: isDark ? Colors.black : Colors.white,
+                  showCheckmark: true,
+                  onSelected: (val) {
+                    setState(() {
+                      _showTranslationOverride = val;
+                    });
+                  },
+                ),
+                // Transliteration / Phonetics Chip
+                FilterChip(
+                  key: const Key('chip_transliteration'),
+                  label: Text(
+                    isArabic ? 'النطق الصوتي' : 'Transliteration',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _showTransliteration
+                          ? (isDark ? Colors.black : Colors.white)
+                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                    ),
+                  ),
+                  selected: _showTransliteration,
+                  selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  checkmarkColor: isDark ? Colors.black : Colors.white,
+                  showCheckmark: true,
+                  onSelected: (val) {
+                    setState(() {
+                      _showTransliteration = val;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+
           const Divider(height: 20),
         ],
       ),

@@ -49,4 +49,15 @@ void main() {
     expect(await provider.isDownloaded(reciterId: 'husary', surahNumber: 1), isFalse);
     expect(surahFile.existsSync(), isFalse);
   });
+
+  test('getAudioUrl generates valid streaming URLs for all reciters', () async {
+    final husaryUrl = await provider.getAudioUrl(reciterId: 'husary', surahNumber: 1);
+    expect(husaryUrl, contains('https://server13.mp3quran.net/husr/001.mp3'));
+
+    final alafasyUrl = await provider.getAudioUrl(reciterId: 'alafasy', surahNumber: 114);
+    expect(alafasyUrl, contains('https://server8.mp3quran.net/afs/114.mp3'));
+
+    final abdulbasetUrl = await provider.getAudioUrl(reciterId: 'abdulbaset', surahNumber: 2);
+    expect(abdulbasetUrl, contains('https://server7.mp3quran.net/basit/002.mp3'));
+  });
 }

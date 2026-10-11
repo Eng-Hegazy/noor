@@ -158,5 +158,38 @@ void main() {
       expect(find.byType(AyahRosette), findsWidgets);
       expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsOneWidget);
     });
+
+    testWidgets('toggles transliteration display when transliteration chip is tapped', (tester) async {
+      await tester.pumpWidget(
+        _buildQuranTestApp(
+          db: db,
+          home: const QuranReaderScreen(initialSurahNumber: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Transliteration should initially not be visible
+      expect(find.textContaining('Bismil-lāhir-Raḥmānir-Raḥīm'), findsNothing);
+
+      // Verify the mode chips exist
+      expect(find.byKey(const Key('chip_arabic')), findsOneWidget);
+      expect(find.byKey(const Key('chip_translation')), findsOneWidget);
+      expect(find.byKey(const Key('chip_transliteration')), findsOneWidget);
+
+      // Tap transliteration chip to toggle ON
+      await tester.tap(find.byKey(const Key('chip_transliteration')));
+      await tester.pumpAndSettle();
+
+      // Transliteration text should now be visible beneath the verse
+      expect(find.textContaining('Bismil-lāhir-Raḥmānir-Raḥīm'), findsOneWidget);
+      expect(find.text('Phonetic'), findsOneWidget);
+
+      // Tap transliteration chip again to toggle OFF
+      await tester.tap(find.byKey(const Key('chip_transliteration')));
+      await tester.pumpAndSettle();
+
+      // Transliteration text should be hidden
+      expect(find.textContaining('Bismil-lāhir-Raḥmānir-Raḥīm'), findsNothing);
+    });
   });
 }

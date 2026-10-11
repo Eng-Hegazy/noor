@@ -55,6 +55,43 @@ void main() {
       expect(find.text('1 / 1'), findsOneWidget);
     });
 
+    testWidgets('AdhkarHomeScreen category filtering updates visible sections dynamically', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_buildTestApp(const AdhkarHomeScreen()));
+      await tester.pumpAndSettle();
+
+      // Initially All is selected: both Morning and After Prayer headers are present
+      expect(find.text('Morning Adhkar'), findsOneWidget);
+      expect(find.text('After Prayer Adhkar'), findsOneWidget);
+
+      // Select 'Morning' filter
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Morning'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning Adhkar'), findsOneWidget);
+      expect(find.text('After Prayer Adhkar'), findsNothing);
+      expect(find.text('Evening Adhkar'), findsNothing);
+
+      // Select 'After Prayer' filter
+      await tester.tap(find.widgetWithText(ChoiceChip, 'After Prayer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning Adhkar'), findsNothing);
+      expect(find.text('After Prayer Adhkar'), findsOneWidget);
+      expect(find.text('Evening Adhkar'), findsNothing);
+
+      // Switch back to 'All Adhkar'
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All Adhkar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning Adhkar'), findsOneWidget);
+      expect(find.text('After Prayer Adhkar'), findsOneWidget);
+    });
+
     testWidgets('TasbeehHomeScreen increments count and changes presets', (tester) async {
       await tester.pumpWidget(_buildTestApp(const TasbeehHomeScreen()));
       await tester.pumpAndSettle();

@@ -22,6 +22,11 @@ abstract interface class AudioProvider {
     required String reciterId,
     required int surahNumber,
   });
+
+  Future<String> getAudioUrl({
+    required String reciterId,
+    required int surahNumber,
+  });
 }
 
 class Reciter {

@@ -59,8 +59,8 @@ class _OnboardingLanguageScreenState extends ConsumerState<OnboardingLanguageScr
                   // --- NOOR BRANDING EMBLEM ---
                   Center(
                     child: Container(
-                      width: 92,
-                      height: 92,
+                      width: 100,
+                      height: 100,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isDark ? AppColors.darkSurface : AppColors.tealPrimary,
@@ -76,27 +76,33 @@ class _OnboardingLanguageScreenState extends ConsumerState<OnboardingLanguageScr
                           ),
                         ],
                       ),
+                      padding: const EdgeInsets.all(12),
                       alignment: Alignment.center,
-                      child: const Text(
-                        'نُور',
-                        style: TextStyle(
-                          fontFamily: 'Amiri',
-                          fontSize: 44,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.gold,
-                          height: 1.2,
-                        ),
+                      child: Image.asset(
+                        'assets/images/noor_emblem_trans.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
-                    'نُـور • NOOR',
+                    'NOOR • نُـور',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                       letterSpacing: 3.5,
                       color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'LIGHT UP YOUR LEARNING',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 2.5,
+                      color: isDark ? AppColors.goldMuted : AppColors.tealPrimary.withValues(alpha: 0.7),
                     ),
                     textAlign: TextAlign.center,
                   ),

@@ -83,6 +83,14 @@ class DefaultAudioProvider implements AudioProvider {
   }
 
   @override
+  Future<String> getAudioUrl({
+    required String reciterId,
+    required int surahNumber,
+  }) async {
+    return _getRemoteAudioUrl(reciterId, surahNumber);
+  }
+
+  @override
   Future<String> downloadSurahAudio({
     required String reciterId,
     required int surahNumber,

@@ -71,6 +71,7 @@ flutter:
     - assets/database/manifest.json
     - assets/database/en.pickthall.txt
     - assets/fonts/
+    - assets/images/
 
   fonts:
     - family: AmiriQuran

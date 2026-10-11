@@ -5,7 +5,7 @@ import 'audio_playback_service.dart';
 
 /// Concrete [AudioPlaybackService] backed by [AudioPlayer] from `just_audio`.
 ///
-/// Designed for offline local playback of downloaded surah audio files.
+/// Supports offline local playback and online streaming of verified recitation audio.
 class JustAudioPlaybackService implements AudioPlaybackService {
   JustAudioPlaybackService({AudioPlayer? player}) : _player = player ?? AudioPlayer();
 
@@ -14,9 +14,23 @@ class JustAudioPlaybackService implements AudioPlaybackService {
 
   AudioPlayer get player => _player;
 
+  @override
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
+
+  @override
   Stream<Duration> get positionStream => _player.positionStream;
+
+  @override
   Stream<Duration?> get durationStream => _player.durationStream;
+
+  @override
+  Duration get currentPosition => _player.position;
+
+  @override
+  Duration? get totalDuration => _player.duration;
+
+  @override
+  bool get isPlaying => _player.playing;
 
   @override
   Future<void> play(String localFilePath) async {
@@ -25,6 +39,17 @@ class JustAudioPlaybackService implements AudioPlaybackService {
       await _player.play();
     } catch (e) {
       debugPrint('JustAudioPlaybackService.play error: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> playUrl(String url) async {
+    try {
+      await _player.setUrl(url);
+      await _player.play();
+    } catch (e) {
+      debugPrint('JustAudioPlaybackService.playUrl error: $e');
       rethrow;
     }
   }
@@ -39,6 +64,11 @@ class JustAudioPlaybackService implements AudioPlaybackService {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     await _player.stop();
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    await _player.seek(position);
   }
 
   @override

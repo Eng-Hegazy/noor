@@ -31,6 +31,7 @@ class DhikrEntry {
 }
 
 enum AdhkarCategory {
+  all,
   morning,
   evening,
   postPrayer,
@@ -47,7 +48,7 @@ class AdhkarHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _AdhkarHomeScreenState extends ConsumerState<AdhkarHomeScreen> {
-  AdhkarCategory _selectedCategory = AdhkarCategory.morning;
+  AdhkarCategory _selectedCategory = AdhkarCategory.all;
   final Map<String, int> _counts = {};
 
   static const List<DhikrEntry> _morningAdhkar = [
@@ -450,6 +451,13 @@ class _AdhkarHomeScreenState extends ConsumerState<AdhkarHomeScreen> {
             child: Row(
               children: [
                 _buildCategoryChip(
+                  label: isArabic ? 'جميع الأذكار' : 'All Adhkar',
+                  icon: Icons.auto_awesome_mosaic_outlined,
+                  category: AdhkarCategory.all,
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+                _buildCategoryChip(
                   label: isArabic ? 'أذكار الصباح' : 'Morning',
                   icon: Icons.wb_sunny_outlined,
                   category: AdhkarCategory.morning,
@@ -490,72 +498,79 @@ class _AdhkarHomeScreenState extends ConsumerState<AdhkarHomeScreen> {
           const SizedBox(height: AppSpacing.md),
 
           // 1. Morning Adhkar Section
-          _buildSectionHeader(
-            context,
-            isArabic ? 'أذكار الصباح' : 'Morning Adhkar',
-            Icons.wb_sunny_outlined,
-            _morningAdhkar,
-            isDark,
-            isArabic,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ..._morningAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
-
-          const SizedBox(height: AppSpacing.lg),
+          if (_selectedCategory == AdhkarCategory.all || _selectedCategory == AdhkarCategory.morning) ...[
+            _buildSectionHeader(
+              context,
+              isArabic ? 'أذكار الصباح' : 'Morning Adhkar',
+              Icons.wb_sunny_outlined,
+              _morningAdhkar,
+              isDark,
+              isArabic,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ..._morningAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+            const SizedBox(height: AppSpacing.lg),
+          ],
 
           // 2. Post-Prayer Adhkar Section
-          _buildSectionHeader(
-            context,
-            isArabic ? 'أذكار بعد الصلاة' : 'After Prayer Adhkar',
-            Icons.access_time,
-            _postPrayerAdhkar,
-            isDark,
-            isArabic,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ..._postPrayerAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
-
-          const SizedBox(height: AppSpacing.lg),
+          if (_selectedCategory == AdhkarCategory.all || _selectedCategory == AdhkarCategory.postPrayer) ...[
+            _buildSectionHeader(
+              context,
+              isArabic ? 'أذكار بعد الصلاة' : 'After Prayer Adhkar',
+              Icons.access_time,
+              _postPrayerAdhkar,
+              isDark,
+              isArabic,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ..._postPrayerAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+            const SizedBox(height: AppSpacing.lg),
+          ],
 
           // 3. Evening Adhkar Section
-          _buildSectionHeader(
-            context,
-            isArabic ? 'أذكار المساء' : 'Evening Adhkar',
-            Icons.nightlight_round,
-            _eveningAdhkar,
-            isDark,
-            isArabic,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ..._eveningAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
-
-          const SizedBox(height: AppSpacing.lg),
+          if (_selectedCategory == AdhkarCategory.all || _selectedCategory == AdhkarCategory.evening) ...[
+            _buildSectionHeader(
+              context,
+              isArabic ? 'أذكار المساء' : 'Evening Adhkar',
+              Icons.nightlight_round,
+              _eveningAdhkar,
+              isDark,
+              isArabic,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ..._eveningAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+            const SizedBox(height: AppSpacing.lg),
+          ],
 
           // 4. Sleep Adhkar Section
-          _buildSectionHeader(
-            context,
-            isArabic ? 'أذكار النوم' : 'Before Sleep Adhkar',
-            Icons.bedtime_outlined,
-            _sleepAdhkar,
-            isDark,
-            isArabic,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ..._sleepAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
-
-          const SizedBox(height: AppSpacing.lg),
+          if (_selectedCategory == AdhkarCategory.all || _selectedCategory == AdhkarCategory.sleep) ...[
+            _buildSectionHeader(
+              context,
+              isArabic ? 'أذكار النوم' : 'Before Sleep Adhkar',
+              Icons.bedtime_outlined,
+              _sleepAdhkar,
+              isDark,
+              isArabic,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ..._sleepAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+            const SizedBox(height: AppSpacing.lg),
+          ],
 
           // 5. Waking Adhkar Section
-          _buildSectionHeader(
-            context,
-            isArabic ? 'أذكار الاستيقاظ' : 'Upon Waking Adhkar',
-            Icons.wb_twilight,
-            _wakingAdhkar,
-            isDark,
-            isArabic,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ..._wakingAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+          if (_selectedCategory == AdhkarCategory.all || _selectedCategory == AdhkarCategory.waking) ...[
+            _buildSectionHeader(
+              context,
+              isArabic ? 'أذكار الاستيقاظ' : 'Upon Waking Adhkar',
+              Icons.wb_twilight,
+              _wakingAdhkar,
+              isDark,
+              isArabic,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ..._wakingAdhkar.map((d) => _buildDhikrCard(d, context, isDark, isArabic)),
+            const SizedBox(height: AppSpacing.lg),
+          ],
 
           const SizedBox(height: AppSpacing.xl),
         ],
@@ -649,11 +664,9 @@ class _AdhkarHomeScreenState extends ConsumerState<AdhkarHomeScreen> {
         fontSize: 13,
       ),
       onSelected: (val) {
-        if (val) {
-          setState(() {
-            _selectedCategory = category;
-          });
-        }
+        setState(() {
+          _selectedCategory = val ? category : AdhkarCategory.all;
+        });
       },
     );
   }
