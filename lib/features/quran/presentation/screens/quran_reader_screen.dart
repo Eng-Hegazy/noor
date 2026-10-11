@@ -15,6 +15,7 @@ import '../../../../domain/entities/ayah.dart';
 import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../application/quran_audio_controller.dart';
 import '../widgets/quran_audio_player_bar.dart';
+import 'reciters_downloads_screen.dart';
 
 /// The accessible Verse-Flow Qur'an reader screen.
 ///
@@ -275,7 +276,47 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                           : 'Juz ${ayah.juz} • Page ${ayah.page}',
                       style: AppTypography.caption(context),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    ListTile(
+                      leading: Icon(
+                        Icons.play_circle_outline,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                      ),
+                      title: Text(isArabic ? 'استماع لتلاوة الآية' : 'Play Ayah Recitation'),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        ref.read(quranAudioControllerProvider.notifier).playAyah(
+                          ayah.surahNumber,
+                          ayah.ayahNumberInSurah,
+                          maxAyahsInSurah: _ayahs.length,
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        Icons.school_outlined,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                      ),
+                      title: Text(isArabic ? 'تعلّم النطق والتجويد (تكرار الآية)' : 'Learn Pronunciation & Practice'),
+                      subtitle: Text(
+                        isArabic
+                            ? 'نطق لاتيني صوتي مع تكرار الاستماع والتحكم بالسرعة'
+                            : 'Phonetic transliteration, repeat controls, and slow audio',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        final displayText = _getDisplayArabicText(ayah);
+                        final translation = _translations[ayah.ayahNumberInSurah];
+                        final transliteration = _transliterations[ayah.ayahNumberInSurah];
+                        _showPronunciationLearningModal(
+                          ayah,
+                          displayText,
+                          translation,
+                          transliteration,
+                          context,
+                        );
+                      },
+                    ),
                     ListTile(
                       leading: Icon(
                         Icons.bookmark_added_outlined,
@@ -408,6 +449,287 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                           }
                         },
                       ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showPronunciationLearningModal(
+    Ayah ayah,
+    String displayText,
+    String? translation,
+    String? transliteration,
+    BuildContext context,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.radiusLg)),
+      ),
+      builder: (ctx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final audioState = ref.watch(quranAudioControllerProvider);
+            final audioCtrl = ref.read(quranAudioControllerProvider.notifier);
+            final isPlayingThis = audioState.isPlaying &&
+                audioState.currentSurahNumber == ayah.surahNumber &&
+                audioState.currentAyahNumber == ayah.ayahNumberInSurah;
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkDivider : AppColors.lightDivider,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Header title & Reciters screen shortcut
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          isArabic
+                              ? 'تعلّم النطق والترديد • الآية ${ayah.ayahNumberInSurah}'
+                              : 'Learn Pronunciation • Ayah ${ayah.ayahNumberInSurah}',
+                          style: AppTypography.cardTitle(context).copyWith(
+                            color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                          tooltip: isArabic ? 'القرّاء والتنزيلات' : 'Reciters & Downloads',
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const RecitersDownloadsScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    Text(
+                      isArabic
+                          ? 'القارئ: ${audioState.reciterNameArabic}'
+                          : 'Reciter: ${audioState.reciterName}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Arabic Text Box
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkSurfaceSubtle
+                            : AppColors.tealPrimary.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Text(
+                        displayText,
+                        style: const TextStyle(
+                          fontFamily: 'AmiriQuran',
+                          fontSize: 22,
+                          height: 2.2,
+                        ),
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Transliteration Card (Phonetic)
+                    if (transliteration != null && transliteration.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  isArabic ? 'النطق الصوتي باللاتينية (ALA-LC)' : 'Phonetic Transliteration',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () {
+                                    Clipboard.setData(ClipboardData(text: transliteration));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          isArabic ? 'تم نسخ النطق' : 'Pronunciation copied',
+                                        ),
+                                        duration: const Duration(seconds: 1),
+                                      ),
+                                    );
+                                  },
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.copy, size: 13),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isArabic ? 'نسخ' : 'Copy',
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              transliteration,
+                              style: TextStyle(
+                                fontStyle: FontStyle.italic,
+                                fontSize: 15,
+                                height: 1.45,
+                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              ),
+                              textDirection: TextDirection.ltr,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
+                    // Translation Card
+                    if (translation != null && translation.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          translation,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          ),
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    // Learning Audio Controls: Repeat count & Speed
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Repeat Selector
+                        Row(
+                          children: [
+                            Text(
+                              isArabic ? 'التكرار: ' : 'Repeat: ',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                            ...[1, 3, 5, 10].map((count) {
+                              final isCur = audioState.repeatCount == count;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: ChoiceChip(
+                                  label: Text('${count}x', style: const TextStyle(fontSize: 11)),
+                                  selected: isCur,
+                                  onSelected: (_) => audioCtrl.setRepeatCount(count),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                        // Speed Selector (0.75x slow, 1.0x normal)
+                        Row(
+                          children: [
+                            Text(
+                              isArabic ? 'السرعة: ' : 'Speed: ',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                            ChoiceChip(
+                              label: const Text('0.75x', style: TextStyle(fontSize: 11)),
+                              selected: audioState.speed == 0.75,
+                              onSelected: (_) => audioCtrl.setSpeed(0.75),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            const SizedBox(width: 4),
+                            ChoiceChip(
+                              label: const Text('1.0x', style: TextStyle(fontSize: 11)),
+                              selected: audioState.speed == 1.0,
+                              onSelected: (_) => audioCtrl.setSpeed(1.0),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Big Play / Pause Ayah Button
+                    FilledButton.icon(
+                      onPressed: () {
+                        audioCtrl.togglePlayPauseAyah(
+                          ayah.surahNumber,
+                          ayah.ayahNumberInSurah,
+                          maxAyahsInSurah: _ayahs.length,
+                        );
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.tealPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: Icon(
+                        isPlayingThis ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                        size: 24,
+                        color: AppColors.gold,
+                      ),
+                      label: Text(
+                        isPlayingThis
+                            ? (isArabic ? 'إيقاف الترديد مؤقتاً' : 'Pause Practice')
+                            : (isArabic ? 'بدء الترديد والاستماع للآية' : 'Start Pronunciation Practice'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -562,6 +884,19 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
               },
             ),
           ],
+          // Reciters & Downloads Action
+          IconButton(
+            icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+            tooltip: isArabic ? 'القرّاء والتنزيلات' : 'Reciters & Downloads',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecitersDownloadsScreen(),
+                ),
+              );
+            },
+          ),
           // Font Size Action
           IconButton(
             icon: const Icon(Icons.format_size, size: 20),
@@ -653,6 +988,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final bookmarks = ref.watch(bookmarksProvider);
     final bookmarkedContentIds =
         bookmarks.map((b) => b.contentId).toSet();
+    final audioState = ref.watch(quranAudioControllerProvider);
+    final audioCtrl = ref.read(quranAudioControllerProvider.notifier);
 
     // Canonical Basmala rules:
     // Surah 1: Basmala IS Verse 1. Header does not show separate Basmala banner.
@@ -678,6 +1015,10 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final isBookmarked = bookmarkedContentIds.contains(ayah.contentId);
         final previousAyah = index > 1 ? _ayahs[index - 2] : null;
 
+        final isAyahPlaying = audioState.isPlaying &&
+            audioState.currentSurahNumber == _currentSurahNumber &&
+            audioState.currentAyahNumber == ayah.ayahNumberInSurah;
+
         // Check if page boundary was crossed
         final bool isPageBoundary = previousAyah != null && ayah.page != previousAyah.page;
         final displayText = _getDisplayArabicText(ayah);
@@ -701,16 +1042,20 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  border: isBookmarked
-                      ? Border.all(color: AppColors.gold, width: 1.5)
-                      : null,
-                  color: isBookmarked
+                  border: isAyahPlaying
+                      ? Border.all(color: AppColors.gold, width: 2.0)
+                      : (isBookmarked ? Border.all(color: AppColors.gold, width: 1.5) : null),
+                  color: isAyahPlaying
                       ? (isDark
-                          ? AppColors.gold.withValues(alpha: 0.12)
-                          : AppColors.gold.withValues(alpha: 0.08))
-                      : (isDark
-                          ? AppColors.darkSurface.withValues(alpha: 0.5)
-                          : AppColors.lightSurfaceSubtle.withValues(alpha: 0.4)),
+                          ? AppColors.gold.withValues(alpha: 0.18)
+                          : AppColors.gold.withValues(alpha: 0.12))
+                      : (isBookmarked
+                          ? (isDark
+                              ? AppColors.gold.withValues(alpha: 0.12)
+                              : AppColors.gold.withValues(alpha: 0.08))
+                          : (isDark
+                              ? AppColors.darkSurface.withValues(alpha: 0.5)
+                              : AppColors.lightSurfaceSubtle.withValues(alpha: 0.4))),
                 ),
                 child: isArabic
                     // ------------------ ARABIC MODE ------------------
@@ -742,6 +1087,36 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                           ),
                                           const SizedBox(width: 4),
                                         ],
+                                        AccessibleTapTarget(
+                                          semanticLabel: isAyahPlaying
+                                              ? (isArabic ? 'إيقاف تلاوة الآية ${ayah.ayahNumberInSurah}' : 'Pause Ayah ${ayah.ayahNumberInSurah}')
+                                              : (isArabic ? 'استماع للآية ${ayah.ayahNumberInSurah}' : 'Play Ayah ${ayah.ayahNumberInSurah}'),
+                                          onTap: () {
+                                            audioCtrl.togglePlayPauseAyah(
+                                              _currentSurahNumber,
+                                              ayah.ayahNumberInSurah,
+                                              maxAyahsInSurah: _ayahs.length,
+                                            );
+                                          },
+                                          child: Container(
+                                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: isAyahPlaying
+                                                  ? AppColors.gold
+                                                  : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
+                                            ),
+                                            child: Icon(
+                                              isAyahPlaying ? Icons.pause : Icons.play_arrow,
+                                              size: 16,
+                                              color: isAyahPlaying
+                                                  ? AppColors.tealPrimary
+                                                  : (isDark ? AppColors.gold : AppColors.tealPrimary),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
                                         AyahRosette(
                                           ayahNumber: ayah.ayahNumberInSurah,
                                           size: 26,
@@ -852,6 +1227,36 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                             ),
                                             const SizedBox(width: 4),
                                           ],
+                                          AccessibleTapTarget(
+                                            semanticLabel: isAyahPlaying
+                                                ? 'Pause Ayah ${ayah.ayahNumberInSurah}'
+                                                : 'Play Ayah ${ayah.ayahNumberInSurah}',
+                                            onTap: () {
+                                              audioCtrl.togglePlayPauseAyah(
+                                                _currentSurahNumber,
+                                                ayah.ayahNumberInSurah,
+                                                maxAyahsInSurah: _ayahs.length,
+                                              );
+                                            },
+                                            child: Container(
+                                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: isAyahPlaying
+                                                    ? AppColors.gold
+                                                    : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
+                                              ),
+                                              child: Icon(
+                                                isAyahPlaying ? Icons.pause : Icons.play_arrow,
+                                                size: 15,
+                                                color: isAyahPlaying
+                                                    ? AppColors.tealPrimary
+                                                    : (isDark ? AppColors.gold : AppColors.tealPrimary),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
                                           AyahRosette(
                                             ayahNumber: ayah.ayahNumberInSurah,
                                             size: 24,
@@ -938,6 +1343,24 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                         const Icon(Icons.bookmark, color: AppColors.gold, size: 14),
                                         const SizedBox(width: 3),
                                       ],
+                                      AccessibleTapTarget(
+                                        semanticLabel: isAyahPlaying
+                                            ? 'Pause Ayah ${ayah.ayahNumberInSurah}'
+                                            : 'Play Ayah ${ayah.ayahNumberInSurah}',
+                                        onTap: () {
+                                          audioCtrl.togglePlayPauseAyah(
+                                            _currentSurahNumber,
+                                            ayah.ayahNumberInSurah,
+                                            maxAyahsInSurah: _ayahs.length,
+                                          );
+                                        },
+                                        child: Icon(
+                                          isAyahPlaying ? Icons.pause : Icons.play_arrow,
+                                          size: 14,
+                                          color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
                                       Text(
                                         '${ayah.ayahNumberInSurah}',
                                         style: TextStyle(

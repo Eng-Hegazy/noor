@@ -72,6 +72,16 @@ class JustAudioPlaybackService implements AudioPlaybackService {
   }
 
   @override
+  Future<void> setSpeed(double speed) async {
+    await _player.setSpeed(speed);
+  }
+
+  @override
+  Future<void> setLoopMode(LoopMode mode) async {
+    await _player.setLoopMode(mode);
+  }
+
+  @override
   Future<void> setSleepTimer(Duration duration) async {
     _sleepTimer?.cancel();
     _sleepTimer = Timer(duration, () async {

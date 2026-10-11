@@ -8,6 +8,8 @@ abstract interface class AudioPlaybackService {
   Future<void> pause();
   Future<void> stop();
   Future<void> seek(Duration position);
+  Future<void> setSpeed(double speed);
+  Future<void> setLoopMode(LoopMode mode);
   Future<void> setSleepTimer(Duration duration);
   Stream<PlayerState> get playerStateStream;
   Stream<Duration> get positionStream;

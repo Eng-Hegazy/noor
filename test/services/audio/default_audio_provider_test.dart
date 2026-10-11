@@ -26,11 +26,15 @@ void main() {
     expect(reciters.isNotEmpty, isTrue);
     expect(reciters.any((r) => r.id == 'husary'), isTrue);
     expect(reciters.any((r) => r.id == 'alafasy'), isTrue);
+    expect(reciters.any((r) => r.id == 'abdulbaset'), isTrue);
+    expect(reciters.any((r) => r.id == 'minshawy'), isTrue);
 
     for (final r in reciters) {
       expect(r.name.isNotEmpty, isTrue);
+      expect(r.nameArabic.isNotEmpty, isTrue);
       expect(r.sourceName.isNotEmpty, isTrue);
       expect(r.sourceAttributionUrl.isNotEmpty, isTrue);
+      expect(r.quality.isNotEmpty, isTrue);
     }
   });
 
@@ -50,14 +54,81 @@ void main() {
     expect(surahFile.existsSync(), isFalse);
   });
 
-  test('getAudioUrl generates valid streaming URLs for all reciters', () async {
-    final husaryUrl = await provider.getAudioUrl(reciterId: 'husary', surahNumber: 1);
-    expect(husaryUrl, contains('https://server13.mp3quran.net/husr/001.mp3'));
+  test('isAyahDownloaded and deleteDownloadedAyah track per-verse files', () async {
+    expect(
+      await provider.isAyahDownloaded(reciterId: 'husary', surahNumber: 1, ayahNumber: 1),
+      isFalse,
+    );
 
-    final alafasyUrl = await provider.getAudioUrl(reciterId: 'alafasy', surahNumber: 114);
-    expect(alafasyUrl, contains('https://server8.mp3quran.net/afs/114.mp3'));
+    // Create simulated ayah file
+    final ayahFile = File('${tempDir.path}/noor_audio/husary/001_001.mp3');
+    await ayahFile.parent.create(recursive: true);
+    await ayahFile.writeAsString('Ayah 1 MP3 data');
 
-    final abdulbasetUrl = await provider.getAudioUrl(reciterId: 'abdulbaset', surahNumber: 2);
-    expect(abdulbasetUrl, contains('https://server7.mp3quran.net/basit/002.mp3'));
+    expect(
+      await provider.isAyahDownloaded(reciterId: 'husary', surahNumber: 1, ayahNumber: 1),
+      isTrue,
+    );
+
+    // getAyahAudioUrl returns local path when downloaded
+    final localUrl = await provider.getAyahAudioUrl(reciterId: 'husary', surahNumber: 1, ayahNumber: 1);
+    expect(File(localUrl).existsSync(), isTrue);
+    expect(localUrl.replaceAll('/', '\\'), equals(ayahFile.path.replaceAll('/', '\\')));
+
+    // Delete ayah
+    await provider.deleteDownloadedAyah(reciterId: 'husary', surahNumber: 1, ayahNumber: 1);
+    expect(
+      await provider.isAyahDownloaded(reciterId: 'husary', surahNumber: 1, ayahNumber: 1),
+      isFalse,
+    );
+  });
+
+  test('getAyahAudioUrl generates valid EveryAyah CDN URLs for all reciters', () async {
+    final husaryAyahUrl = await provider.getAyahAudioUrl(
+      reciterId: 'husary',
+      surahNumber: 1,
+      ayahNumber: 1,
+    );
+    expect(husaryAyahUrl, equals('https://everyayah.com/data/Husary_128kbps/001001.mp3'));
+
+    final alafasyAyahUrl = await provider.getAyahAudioUrl(
+      reciterId: 'alafasy',
+      surahNumber: 2,
+      ayahNumber: 255,
+    );
+    expect(alafasyAyahUrl, equals('https://everyayah.com/data/Alafasy_128kbps/002255.mp3'));
+
+    final abdulbasetAyahUrl = await provider.getAyahAudioUrl(
+      reciterId: 'abdulbaset',
+      surahNumber: 114,
+      ayahNumber: 6,
+    );
+    expect(abdulbasetAyahUrl, equals('https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/114006.mp3'));
+
+    final minshawyAyahUrl = await provider.getAyahAudioUrl(
+      reciterId: 'minshawy',
+      surahNumber: 36,
+      ayahNumber: 1,
+    );
+    expect(minshawyAyahUrl, equals('https://everyayah.com/data/Minshawy_Murattal_128kbps/036001.mp3'));
+  });
+
+  test('getDownloadedBytes and deleteReciterAudio manage storage accurately', () async {
+    expect(await provider.getDownloadedBytes(reciterId: 'alafasy'), equals(0));
+
+    final file1 = File('${tempDir.path}/noor_audio/alafasy/001_001.mp3');
+    await file1.parent.create(recursive: true);
+    await file1.writeAsBytes(List.filled(1024, 0)); // 1 KB
+
+    final file2 = File('${tempDir.path}/noor_audio/alafasy/001_002.mp3');
+    await file2.writeAsBytes(List.filled(2048, 0)); // 2 KB
+
+    final totalBytes = await provider.getDownloadedBytes(reciterId: 'alafasy');
+    expect(totalBytes, equals(3072));
+
+    await provider.deleteReciterAudio(reciterId: 'alafasy');
+    expect(await provider.getDownloadedBytes(reciterId: 'alafasy'), equals(0));
+    expect(file1.existsSync(), isFalse);
+    expect(file2.existsSync(), isFalse);
   });
 }
