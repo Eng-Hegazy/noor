@@ -11,10 +11,23 @@ enum QuranAudioErrorType {
   downloadInterrupted,
   insufficientStorage,
   playbackFailed,
+  timeout,
+}
+
+enum QuranPlaybackStatus {
+  idle,
+  loading,
+  buffering,
+  playing,
+  paused,
+  completed,
+  retrying,
+  error,
 }
 
 class QuranAudioState {
   const QuranAudioState({
+    this.status = QuranPlaybackStatus.idle,
     this.currentSurahNumber,
     this.currentAyahNumber,
     this.maxAyahsInSurah = 7,
@@ -36,6 +49,8 @@ class QuranAudioState {
     this.errorType,
     this.isPanelVisible = false,
   });
+
+  final QuranPlaybackStatus status;
 
   final int? currentSurahNumber;
   final int? currentAyahNumber;
@@ -59,6 +74,7 @@ class QuranAudioState {
   final bool isPanelVisible;
 
   QuranAudioState copyWith({
+    QuranPlaybackStatus? status,
     int? currentSurahNumber,
     int? currentAyahNumber,
     int? maxAyahsInSurah,
@@ -82,6 +98,7 @@ class QuranAudioState {
     bool clearError = false,
   }) {
     return QuranAudioState(
+      status: status ?? this.status,
       currentSurahNumber: currentSurahNumber ?? this.currentSurahNumber,
       currentAyahNumber: currentAyahNumber ?? this.currentAyahNumber,
       maxAyahsInSurah: maxAyahsInSurah ?? this.maxAyahsInSurah,
@@ -116,6 +133,8 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration?>? _durationSub;
 
+  int _sessionId = 0;
+
   void _initSubscriptions() {
     try {
       final playbackService = _ref.read(audioPlaybackServiceProvider);
@@ -125,14 +144,26 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
         final isLoading = processingState == ProcessingState.loading ||
             processingState == ProcessingState.buffering;
 
-        if (processingState == ProcessingState.completed) {
+        QuranPlaybackStatus status;
+        if (processingState == ProcessingState.loading) {
+          status = QuranPlaybackStatus.loading;
+        } else if (processingState == ProcessingState.buffering) {
+          status = QuranPlaybackStatus.buffering;
+        } else if (processingState == ProcessingState.completed) {
+          status = QuranPlaybackStatus.completed;
           _onAyahCompleted();
+          return;
+        } else if (isPlaying) {
+          status = QuranPlaybackStatus.playing;
         } else {
-          state = state.copyWith(
-            isPlaying: isPlaying,
-            isLoading: isLoading,
-          );
+          status = QuranPlaybackStatus.paused;
         }
+
+        state = state.copyWith(
+          status: status,
+          isPlaying: isPlaying,
+          isLoading: isLoading,
+        );
       });
 
       _positionSub = playbackService.positionStream.listen((pos) {
@@ -151,7 +182,6 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
     if (state.repeatTimesLeft > 1 &&
         state.currentSurahNumber != null &&
         state.currentAyahNumber != null) {
-      // Repeat the verse for pronunciation learning
       final nextRepeat = state.repeatTimesLeft - 1;
       state = state.copyWith(repeatTimesLeft: nextRepeat);
       playAyah(
@@ -164,10 +194,10 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
         state.currentSurahNumber != null &&
         state.currentAyahNumber != null &&
         state.currentAyahNumber! < state.maxAyahsInSurah) {
-      // Advance to the next verse in the surah
       nextAyah();
     } else {
       state = state.copyWith(
+        status: QuranPlaybackStatus.completed,
         isPlaying: false,
         position: Duration.zero,
         repeatTimesLeft: state.repeatCount,
@@ -175,17 +205,58 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
     }
   }
 
+  bool _isPermanentError(Object error) {
+    final errStr = error.toString().toLowerCase();
+    return errStr.contains('404') ||
+        errStr.contains('not found') ||
+        errStr.contains('invalid ayah') ||
+        errStr.contains('nosuchfileexception');
+  }
+
+  Future<void> _loadAndStartPlayback(int surahNumber, int ayahNumber) async {
+    final audioProv = _ref.read(audioProvider);
+    final playbackService = _ref.read(audioPlaybackServiceProvider);
+
+    final isCached = await audioProv.isAyahDownloaded(
+      reciterId: state.reciterId,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
+
+    state = state.copyWith(isOffline: isCached);
+    await playbackService.setSpeed(state.speed);
+
+    if (isCached) {
+      final localPath = await audioProv.getAyahAudioUrl(
+        reciterId: state.reciterId,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      await playbackService.play(localPath);
+    } else {
+      final remoteUrl = await audioProv.getAyahAudioUrl(
+        reciterId: state.reciterId,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      await playbackService.playUrl(remoteUrl);
+    }
+  }
+
   /// Plays a specific verse in a surah.
-  /// If downloaded locally, plays from disk (works in airplane mode).
-  /// Otherwise streams from verified CDN.
+  /// Includes session invalidation, timeout, and bounded retry.
   Future<void> playAyah(
     int surahNumber,
     int ayahNumber, {
     int? maxAyahsInSurah,
     bool resetRepeatCount = true,
+    int retryAttempt = 0,
   }) async {
+    final thisSession = ++_sessionId;
     final maxAyahs = maxAyahsInSurah ?? state.maxAyahsInSurah;
+
     state = state.copyWith(
+      status: retryAttempt > 0 ? QuranPlaybackStatus.retrying : QuranPlaybackStatus.loading,
       currentSurahNumber: surahNumber,
       currentAyahNumber: ayahNumber,
       maxAyahsInSurah: maxAyahs,
@@ -196,39 +267,51 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
     );
 
     try {
-      final audioProv = _ref.read(audioProvider);
-      final playbackService = _ref.read(audioPlaybackServiceProvider);
+      await Future.any([
+        _loadAndStartPlayback(surahNumber, ayahNumber),
+        Future<void>.delayed(const Duration(seconds: 15), () {
+          throw TimeoutException('Recitation loading timed out after 15 seconds');
+        }),
+      ]);
 
-      final isCached = await audioProv.isAyahDownloaded(
-        reciterId: state.reciterId,
-        surahNumber: surahNumber,
-        ayahNumber: ayahNumber,
+      if (thisSession != _sessionId) return;
+
+      state = state.copyWith(
+        status: QuranPlaybackStatus.playing,
+        isLoading: false,
+        isPlaying: true,
       );
+    } catch (e) {
+      if (thisSession != _sessionId) return;
 
-      state = state.copyWith(isOffline: isCached);
-
-      // Apply playback speed
-      await playbackService.setSpeed(state.speed);
-
-      if (isCached) {
-        final localPath = await audioProv.getAyahAudioUrl(
-          reciterId: state.reciterId,
-          surahNumber: surahNumber,
-          ayahNumber: ayahNumber,
+      if (retryAttempt < 2 && !_isPermanentError(e)) {
+        state = state.copyWith(
+          status: QuranPlaybackStatus.retrying,
+          isLoading: true,
+          errorMessage: 'جاري إعادة محاولة الاتصال بالصوت...',
         );
-        await playbackService.play(localPath);
-      } else {
-        final remoteUrl = await audioProv.getAyahAudioUrl(
-          reciterId: state.reciterId,
-          surahNumber: surahNumber,
-          ayahNumber: ayahNumber,
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (thisSession != _sessionId) return;
+        return playAyah(
+          surahNumber,
+          ayahNumber,
+          maxAyahsInSurah: maxAyahs,
+          resetRepeatCount: resetRepeatCount,
+          retryAttempt: retryAttempt + 1,
         );
-        await playbackService.playUrl(remoteUrl);
       }
 
-      state = state.copyWith(isLoading: false, isPlaying: true);
-    } catch (e) {
       _handlePlaybackError(e);
+    }
+  }
+
+  Future<void> retryCurrentAyah() async {
+    if (state.currentSurahNumber != null && state.currentAyahNumber != null) {
+      await playAyah(
+        state.currentSurahNumber!,
+        state.currentAyahNumber!,
+        maxAyahsInSurah: state.maxAyahsInSurah,
+      );
     }
   }
 
@@ -253,10 +336,25 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
 
     if (isSameAyah && state.isPlaying) {
       await playbackService.pause();
-      state = state.copyWith(isPlaying: false);
+      state = state.copyWith(
+        status: QuranPlaybackStatus.paused,
+        isPlaying: false,
+      );
     } else if (isSameAyah && !state.isPlaying && state.duration > Duration.zero) {
-      await playbackService.playUrl(''); // just_audio resume
-      state = state.copyWith(isPlaying: true);
+      state = state.copyWith(
+        status: QuranPlaybackStatus.loading,
+        isLoading: true,
+      );
+      try {
+        await playbackService.resume();
+        state = state.copyWith(
+          status: QuranPlaybackStatus.playing,
+          isLoading: false,
+          isPlaying: true,
+        );
+      } catch (e) {
+        _handlePlaybackError(e);
+      }
     } else {
       await playAyah(surahNumber, ayahNumber, maxAyahsInSurah: maxAyahsInSurah);
     }
@@ -308,10 +406,12 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
   }
 
   Future<void> stop() async {
+    _sessionId++;
     try {
       final playbackService = _ref.read(audioPlaybackServiceProvider);
       await playbackService.stop();
       state = state.copyWith(
+        status: QuranPlaybackStatus.idle,
         isPlaying: false,
         position: Duration.zero,
         repeatTimesLeft: state.repeatCount,
@@ -328,8 +428,6 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
   }
 
   void setReciter(String reciterId, String reciterName, [String? reciterNameArabic]) {
-    if (state.reciterId == reciterId) return;
-    stop();
     state = state.copyWith(
       reciterId: reciterId,
       reciterName: reciterName,
@@ -337,12 +435,29 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
     );
   }
 
+  Future<void> switchReciter(String reciterId, String reciterName, [String? reciterNameArabic]) async {
+    if (state.reciterId == reciterId) return;
+    final wasPlaying = state.isPlaying;
+    final currentSurah = state.currentSurahNumber;
+    final currentAyah = state.currentAyahNumber;
+
+    await stop();
+    setReciter(reciterId, reciterName, reciterNameArabic);
+
+    if (wasPlaying && currentSurah != null && currentAyah != null) {
+      await playAyah(currentSurah, currentAyah);
+    }
+  }
+
   void _handlePlaybackError(Object error) {
     final errStr = error.toString().toLowerCase();
     QuranAudioErrorType errorType;
     String arabicMsg;
 
-    if (errStr.contains('socketexception') ||
+    if (error is TimeoutException || errStr.contains('timeout')) {
+      errorType = QuranAudioErrorType.timeout;
+      arabicMsg = 'استغرق تحميل التلاوة وقتاً أطول من المعتاد. يرجى التحقق من الشبكة أو تنزيل السورة للاستماع بدون إنترنت.';
+    } else if (errStr.contains('socketexception') ||
         errStr.contains('network') ||
         errStr.contains('connection') ||
         errStr.contains('failed host lookup') ||
@@ -357,10 +472,11 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
       arabicMsg = 'خادم التلاوات غير متاح حالياً. يرجى المحاولة بعد قليل.';
     } else {
       errorType = QuranAudioErrorType.playbackFailed;
-      arabicMsg = 'تعذر تشغيل التلاوة. يرجى التحقق من اتصال الهاتف والمحاولة مجدداً.';
+      arabicMsg = 'تعذر تشغيل التلاوة. يرجى المحاولة مجدداً.';
     }
 
     state = state.copyWith(
+      status: QuranPlaybackStatus.error,
       isLoading: false,
       isPlaying: false,
       errorMessage: arabicMsg,
@@ -370,6 +486,7 @@ class QuranAudioController extends StateNotifier<QuranAudioState> {
 
   @override
   void dispose() {
+    _sessionId++;
     _playerStateSub?.cancel();
     _positionSub?.cancel();
     _durationSub?.cancel();

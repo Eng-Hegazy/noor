@@ -18,6 +18,7 @@ import '../../../../services/location/city_database.dart';
 import '../../../../services/location/location_service.dart';
 import '../../../../services/prayer/prayer_time_service.dart';
 import '../../../qibla/presentation/widgets/qibla_compass.dart';
+import '../widgets/fajr_alarm_card.dart';
 
 /// The production Prayer & Qibla screen for NOOR.
 ///
@@ -567,6 +568,11 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
 
         const SizedBox(height: AppSpacing.md),
 
+        // Advanced Fajr Alarm Card
+        const FajrAlarmCard(),
+
+        const SizedBox(height: AppSpacing.md),
+
         // Daily Timetable
         ...prayers.map((item) {
           final prayer = item.$1;
@@ -644,6 +650,35 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
             ),
           );
         }),
+        const SizedBox(height: AppSpacing.sm),
+        Center(
+          child: TextButton.icon(
+            onPressed: () async {
+              await ref
+                  .read(notificationPreferencesProvider.notifier)
+                  .testPrayerNotification();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isArabic
+                          ? 'تم إرسال إشعار تجريبي لمواقيت الصلاة 🔔'
+                          : 'Test prayer notification sent 🔔',
+                    ),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+            label: Text(
+              isArabic
+                  ? 'اختبار إشعار الأذان الآن'
+                  : 'Test Prayer Alert Now',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+        ),
       ],
     );
   }

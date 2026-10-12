@@ -16,6 +16,7 @@ import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../application/quran_audio_controller.dart';
 import '../widgets/quran_audio_player_bar.dart';
 import 'reciters_downloads_screen.dart';
+import '../widgets/reciter_selector_sheet.dart';
 
 /// The accessible Verse-Flow Qur'an reader screen.
 ///
@@ -530,13 +531,29 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         ),
                       ],
                     ),
-                    Text(
-                      isArabic
-                          ? 'القارئ: ${audioState.reciterNameArabic}'
-                          : 'Reciter: ${audioState.reciterName}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    AccessibleTapTarget(
+                      semanticLabel: isArabic ? 'تغيير القارئ' : 'Change reciter',
+                      onTap: () => showReciterSelectorBottomSheet(context, ref),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isArabic
+                                ? 'القارئ: ${audioState.reciterNameArabic}'
+                                : 'Reciter: ${audioState.reciterName}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.swap_horiz,
+                            size: 16,
+                            color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -884,6 +901,12 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
               },
             ),
           ],
+          // Reciter Selector Action
+          IconButton(
+            icon: const Icon(Icons.record_voice_over_outlined, size: 20),
+            tooltip: isArabic ? 'اختيار القارئ' : 'Select Reciter',
+            onPressed: () => showReciterSelectorBottomSheet(context, ref),
+          ),
           // Reciters & Downloads Action
           IconButton(
             icon: const Icon(Icons.download_for_offline_outlined, size: 20),

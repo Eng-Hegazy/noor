@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 abstract interface class AudioPlaybackService {
   Future<void> play(String localFilePath);
   Future<void> playUrl(String url);
+  Future<void> resume();
   Future<void> pause();
   Future<void> stop();
   Future<void> seek(Duration position);

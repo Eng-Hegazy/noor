@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../application/quran_audio_controller.dart';
 import '../screens/reciters_downloads_screen.dart';
+import 'reciter_selector_sheet.dart';
 
 class QuranAudioPlayerBar extends ConsumerWidget {
   const QuranAudioPlayerBar({
@@ -115,15 +116,32 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      isArabic ? audioState.reciterNameArabic : audioState.reciterName,
-                      style: TextStyle(
-                        color: AppColors.gold.withValues(alpha: 0.9),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                    AccessibleTapTarget(
+                      semanticLabel: isArabic ? 'تغيير القارئ' : 'Change reciter',
+                      onTap: () => showReciterSelectorBottomSheet(context, ref),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              isArabic ? audioState.reciterNameArabic : audioState.reciterName,
+                              style: TextStyle(
+                                color: AppColors.gold.withValues(alpha: 0.9),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            size: 16,
+                            color: AppColors.gold,
+                          ),
+                        ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -131,6 +149,23 @@ class QuranAudioPlayerBar extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Change Reciter Button
+                  AccessibleTapTarget(
+                    semanticLabel: isArabic ? 'تغيير القارئ' : 'Change Reciter',
+                    onTap: () => showReciterSelectorBottomSheet(context, ref),
+                    child: Tooltip(
+                      message: isArabic ? 'تغيير القارئ' : 'Change Reciter',
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.record_voice_over_outlined,
+                          size: 20,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
                   // Open Reciters & Downloads Screen
                   AccessibleTapTarget(
                     semanticLabel: isArabic ? 'القرّاء والتنزيلات' : 'Reciters & Downloads',

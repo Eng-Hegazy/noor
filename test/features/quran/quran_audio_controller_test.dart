@@ -37,6 +37,12 @@ class FakeAudioPlaybackService implements AudioPlaybackService {
   }
 
   @override
+  Future<void> resume() async {
+    isPlayingState = true;
+    playerStateController.add(PlayerState(true, ProcessingState.ready));
+  }
+
+  @override
   Future<void> pause() async {
     isPlayingState = false;
     playerStateController.add(PlayerState(false, ProcessingState.ready));

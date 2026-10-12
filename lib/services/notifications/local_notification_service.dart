@@ -10,11 +10,12 @@ import 'notification_service.dart';
 /// Concrete implementation of [NotificationService] using flutter_local_notifications.
 ///
 /// Features:
-/// 1. Android notification channel configuration with high importance
+/// 1. Android notification channels for general prayers and high-urgency Fajr alarm
 /// 2. Exact alarm scheduling via [FlutterLocalNotificationsPlugin.zonedSchedule]
-/// 3. Notification cancellation per prayer or app-wide
-/// 4. Permission requests handled gracefully without intrusive early prompts
-/// 5. Dependency injection of [FlutterLocalNotificationsPlugin] for full unit testability
+/// 3. Rolling multi-day prayer schedule (7 days ahead)
+/// 4. Dedicated Fajr Alarm with custom audio attributes, priority, and test capability
+/// 5. Permission requests handled gracefully without intrusive early prompts
+/// 6. Dependency injection of [FlutterLocalNotificationsPlugin] for full unit testability
 class LocalNotificationService implements NotificationService {
   LocalNotificationService({
     FlutterLocalNotificationsPlugin? plugin,
@@ -23,9 +24,15 @@ class LocalNotificationService implements NotificationService {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
 
+  // Prayer Reminders Channel
   static const String channelId = 'noor_prayer_channel';
-  static const String channelName = 'Prayer Reminders';
-  static const String channelDescription = 'Timely reminders for daily Islamic prayer times';
+  static const String channelName = 'مواقيت الصلاة / Prayer Reminders';
+  static const String channelDescription = 'تنبيهات مواقيت الصلاة اليومية في أوقاتها المحددة';
+
+  // Dedicated High-Priority Fajr Alarm Channel
+  static const String fajrChannelId = 'noor_fajr_alarm_channel';
+  static const String fajrChannelName = 'منبه الفجر المتقدم / Fajr Alarm';
+  static const String fajrChannelDescription = 'منبه عالي الأولوية للاستيقاظ لصلاة الفجر في موعدها';
 
   static const Map<String, int> _prayerIds = {
     'fajr': 101,
@@ -62,11 +69,12 @@ class LocalNotificationService implements NotificationService {
 
     await _plugin.initialize(initSettings);
 
-    // Create notification channel on Android
+    // Create notification channels on Android
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
-      const channel = AndroidNotificationChannel(
+      // 1. Prayer Channel
+      const prayerChannel = AndroidNotificationChannel(
         channelId,
         channelName,
         description: channelDescription,
@@ -74,7 +82,19 @@ class LocalNotificationService implements NotificationService {
         playSound: true,
         enableVibration: true,
       );
-      await androidPlugin.createNotificationChannel(channel);
+      await androidPlugin.createNotificationChannel(prayerChannel);
+
+      // 2. High-urgency Fajr Alarm Channel
+      const fajrChannel = AndroidNotificationChannel(
+        fajrChannelId,
+        fajrChannelName,
+        description: fajrChannelDescription,
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      );
+      await androidPlugin.createNotificationChannel(fajrChannel);
     }
 
     _initialized = true;
@@ -115,12 +135,29 @@ class LocalNotificationService implements NotificationService {
     String? title,
     String? body,
   }) async {
-    await initialize();
-
     final lowerName = prayerName.toLowerCase();
     final id = _prayerIds[lowerName] ?? 100;
+    await schedulePrayerWithId(
+      id: id,
+      prayerName: prayerName,
+      time: time,
+      title: title,
+      body: body,
+    );
+  }
 
-    // If time is in the past for today, don't schedule an alarm in the past
+  @override
+  Future<void> schedulePrayerWithId({
+    required int id,
+    required String prayerName,
+    required DateTime time,
+    String? title,
+    String? body,
+    bool playSound = true,
+    bool enableVibration = true,
+  }) async {
+    await initialize();
+
     final now = DateTime.now();
     if (time.isBefore(now)) {
       return;
@@ -128,29 +165,31 @@ class LocalNotificationService implements NotificationService {
 
     final scheduledDate = tz.TZDateTime.from(time, tz.local);
 
-    const androidDetails = AndroidNotificationDetails(
+    final androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: channelDescription,
       importance: Importance.max,
       priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
+      playSound: playSound,
+      enableVibration: enableVibration,
+      category: AndroidNotificationCategory.reminder,
     );
 
-    const darwinDetails = DarwinNotificationDetails(
+    final darwinDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
-      presentSound: true,
+      presentSound: playSound,
     );
 
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: androidDetails,
       iOS: darwinDetails,
     );
 
     final notificationTitle = title ?? 'Time for ${_capitalize(prayerName)}';
-    final notificationBody = body ?? 'It is time for the ${_capitalize(prayerName)} prayer.';
+    final notificationBody =
+        body ?? 'It is time for the ${_capitalize(prayerName)} prayer.';
 
     try {
       await _plugin.zonedSchedule(
@@ -180,6 +219,81 @@ class LocalNotificationService implements NotificationService {
   }
 
   @override
+  Future<void> scheduleFajrAlarm({
+    required int id,
+    required DateTime time,
+    required String title,
+    required String body,
+    bool playSound = true,
+    bool enableVibration = true,
+  }) async {
+    await initialize();
+
+    final now = DateTime.now();
+    if (time.isBefore(now)) {
+      return;
+    }
+
+    final scheduledDate = tz.TZDateTime.from(time, tz.local);
+
+    final androidDetails = AndroidNotificationDetails(
+      fajrChannelId,
+      fajrChannelName,
+      channelDescription: fajrChannelDescription,
+      importance: Importance.max,
+      priority: Priority.max,
+      playSound: playSound,
+      enableVibration: enableVibration,
+      fullScreenIntent: true,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    );
+
+    final darwinDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: playSound,
+    );
+
+    final details = NotificationDetails(
+      android: androidDetails,
+      iOS: darwinDetails,
+    );
+
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      try {
+        await _plugin.zonedSchedule(
+          id,
+          title,
+          body,
+          scheduledDate,
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Future<void> cancelById(int id) async {
+    await initialize();
+    await _plugin.cancel(id);
+  }
+
+  @override
   Future<void> cancelPrayerNotification(String prayerName) async {
     await initialize();
     final lowerName = prayerName.toLowerCase();
@@ -191,6 +305,51 @@ class LocalNotificationService implements NotificationService {
   Future<void> cancelAll() async {
     await initialize();
     await _plugin.cancelAll();
+  }
+
+  @override
+  Future<void> triggerTestAlarm({
+    required String title,
+    required String body,
+  }) async {
+    await initialize();
+
+    const androidDetails = AndroidNotificationDetails(
+      fajrChannelId,
+      fajrChannelName,
+      channelDescription: fajrChannelDescription,
+      importance: Importance.max,
+      priority: Priority.max,
+      playSound: true,
+      enableVibration: true,
+      fullScreenIntent: true,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+    await _plugin.show(2999, title, body, details);
+  }
+
+  @override
+  Future<void> triggerTestPrayerNotification({
+    required String title,
+    required String body,
+  }) async {
+    await initialize();
+
+    const androidDetails = AndroidNotificationDetails(
+      channelId,
+      channelName,
+      channelDescription: channelDescription,
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+    await _plugin.show(2998, title, body, details);
   }
 
   String _capitalize(String s) {

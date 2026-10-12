@@ -3,11 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:noor/core/providers/notification_providers.dart';
 import 'package:noor/services/notifications/notification_service.dart';
 
-class MockNotificationService implements NotificationService {
+class MockNotificationService extends NotificationService {
   final List<String> scheduled = [];
   final List<String> cancelled = [];
+  final List<int> scheduledIds = [];
+  final List<int> cancelledIds = [];
   bool permissionsRequested = false;
   bool isInitialized = false;
+  bool testAlarmTriggered = false;
+  bool testPrayerTriggered = false;
 
   @override
   Future<void> initialize() async {
@@ -25,20 +29,70 @@ class MockNotificationService implements NotificationService {
   }
 
   @override
+  Future<void> schedulePrayerWithId({
+    required int id,
+    required String prayerName,
+    required DateTime time,
+    String? title,
+    String? body,
+    bool playSound = true,
+    bool enableVibration = true,
+  }) async {
+    scheduled.add(prayerName);
+    scheduledIds.add(id);
+  }
+
+  @override
+  Future<void> scheduleFajrAlarm({
+    required int id,
+    required DateTime time,
+    required String title,
+    required String body,
+    bool playSound = true,
+    bool enableVibration = true,
+  }) async {
+    scheduled.add('fajr_alarm');
+    scheduledIds.add(id);
+  }
+
+  @override
   Future<void> cancelPrayerNotification(String prayerName) async {
     cancelled.add(prayerName);
+  }
+
+  @override
+  Future<void> cancelById(int id) async {
+    cancelledIds.add(id);
   }
 
   @override
   Future<void> cancelAll() async {
     cancelled.clear();
     scheduled.clear();
+    scheduledIds.clear();
+    cancelledIds.clear();
   }
 
   @override
   Future<bool> requestPermissions() async {
     permissionsRequested = true;
     return true;
+  }
+
+  @override
+  Future<void> triggerTestAlarm({
+    required String title,
+    required String body,
+  }) async {
+    testAlarmTriggered = true;
+  }
+
+  @override
+  Future<void> triggerTestPrayerNotification({
+    required String title,
+    required String body,
+  }) async {
+    testPrayerTriggered = true;
   }
 }
 
@@ -86,6 +140,41 @@ void main() {
       await service.cancelAll();
       expect(service.scheduled, isEmpty);
       expect(service.cancelled, isEmpty);
+    });
+
+    test('FajrAlarmConfig copyWith and default values work properly', () {
+      const config = FajrAlarmConfig();
+      expect(config.enabled, isFalse);
+      expect(config.useCalculatedFajr, isTrue);
+      expect(config.leadTimeMinutes, equals(15));
+      expect(config.manualHour, equals(5));
+      expect(config.manualMinute, equals(0));
+
+      final updated = config.copyWith(
+        enabled: true,
+        leadTimeMinutes: 20,
+        manualHour: 4,
+        manualMinute: 30,
+      );
+      expect(updated.enabled, isTrue);
+      expect(updated.leadTimeMinutes, equals(20));
+      expect(updated.manualHour, equals(4));
+      expect(updated.manualMinute, equals(30));
+    });
+
+    test('Fajr alarm test and preview triggers testAlarm', () async {
+      final service = MockNotificationService();
+      await service.triggerTestAlarm(
+        title: 'Test',
+        body: 'Test Body',
+      );
+      expect(service.testAlarmTriggered, isTrue);
+
+      await service.triggerTestPrayerNotification(
+        title: 'Prayer Test',
+        body: 'Body',
+      );
+      expect(service.testPrayerTriggered, isTrue);
     });
   });
 }

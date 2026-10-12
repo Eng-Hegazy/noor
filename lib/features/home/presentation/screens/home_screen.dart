@@ -14,6 +14,8 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../services/calendar/hijri_date.dart';
 import '../widgets/continue_reading_card.dart';
 import '../widgets/daily_sunnah_card.dart';
+import '../widgets/daily_worship_card.dart';
+import '../widgets/khatmah_card.dart';
 import '../widgets/prayer_timeline_card.dart';
 
 /// The production Home screen for NOOR.
@@ -126,11 +128,19 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // 4. Daily Sunnah Reflection Card
+          // 4. Khatmah Progress & Goal
+          const KhatmahCard(),
+          const SizedBox(height: AppSpacing.md),
+
+          // 5. Daily Sunnah Reflection Card
           const DailySunnahCard(),
           const SizedBox(height: AppSpacing.md),
 
-          // 5. Remembrance Card
+          // 6. Daily Worship & Habit Tracker
+          const DailyWorshipCard(),
+          const SizedBox(height: AppSpacing.md),
+
+          // 7. Remembrance Card
           AppCard(
             onTap: () => context.go('/adhkar'),
             padding: AppSpacing.cardPadding,

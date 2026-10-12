@@ -55,6 +55,16 @@ class JustAudioPlaybackService implements AudioPlaybackService {
   }
 
   @override
+  Future<void> resume() async {
+    try {
+      await _player.play();
+    } catch (e) {
+      debugPrint('JustAudioPlaybackService.resume error: $e');
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> pause() async {
     await _player.pause();
   }
