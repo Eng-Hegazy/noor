@@ -43,13 +43,13 @@ void main() {
       await tester.pumpWidget(_buildPrayerTestApp());
       await tester.pumpAndSettle();
 
-      // Timetable prayers
-      expect(find.text('Fajr'), findsOneWidget);
-      expect(find.text('Sunrise'), findsOneWidget);
-      expect(find.text('Dhuhr'), findsOneWidget);
-      expect(find.text('Asr'), findsOneWidget);
-      expect(find.text('Maghrib'), findsOneWidget);
-      expect(find.text('Isha'), findsOneWidget);
+      // Timetable prayers (any prayer may also appear in the next-prayer banner depending on time of day)
+      expect(find.text('Fajr'), findsWidgets);
+      expect(find.text('Sunrise'), findsWidgets);
+      expect(find.text('Dhuhr'), findsWidgets);
+      expect(find.text('Asr'), findsWidgets);
+      expect(find.text('Maghrib'), findsWidgets);
+      expect(find.text('Isha'), findsWidgets);
 
       // Next prayer focus card
       expect(find.textContaining('Next:'), findsOneWidget);

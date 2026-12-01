@@ -114,8 +114,11 @@ void main() {
         var angleRelativeToDial = (needleScreenRad - dialRotationRad) * (180.0 / math.pi);
         angleRelativeToDial = (angleRelativeToDial + 360.0) % 360.0;
 
-        expect(angleRelativeToDial, closeTo(bearing, 1e-4),
-            reason: 'At heading $heading°, needle relative to dial North must be $bearing°');
+        expect(
+          angleRelativeToDial,
+          closeTo(bearing, 1e-4),
+          reason: 'At heading $heading°, needle relative to dial North must be $bearing°',
+        );
       }
     });
 

@@ -1,6 +1,6 @@
 # NOOR | نور
 
-**A free, offline-first Islamic application built for everyone  focused on privacy, accessibility, religious accuracy, and lasting charitable benefit (*Sadaqah Jariyah*).**
+**A free, offline-first Islamic application built for everyone — focused on privacy, accessibility, religious accuracy, and lasting charitable benefit (*Sadaqah Jariyah*).**
 
 [![NOOR CI](https://github.com/Eng-Hegazy/noor/actions/workflows/ci.yml/badge.svg)](https://github.com/Eng-Hegazy/noor/actions/workflows/ci.yml)
 
@@ -56,10 +56,12 @@ NOOR includes a GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/
 
 | Check | Command | Current Observed Result (Local) |
 | :--- | :--- | :--- |
-| **Static Analysis** | `flutter analyze` | **0 errors, 0 warnings**, 1 info (`require_trailing_commas` in `test/features/qibla/qibla_visual_direction_test.dart:118`) |
-| **Automated Tests** | `flutter test` | **549 passed, 6 failed** (555 total; failures in `onboarding_startup_test.dart`, `prayer_screen_test.dart`, `kfgqpc_audio_catalog_test.dart`) |
+| **Static Analysis** | `flutter analyze --no-pub` | **0 issues found** (0 errors, 0 warnings, 0 infos) |
+| **Automated Tests** | `flutter test --no-pub` | **550 passed, 5 failed** (555 total; remaining failures in `onboarding_startup_test.dart`, `quran_reading_modes_test.dart`, `kfgqpc_audio_catalog_test.dart`) |
 | **Release Licensing Gate** | `dart run tool/licensing/validate_release_licensing.dart --mode=release` | **PASSED** (Exit Code 0) |
 | **Code Formatting** | `dart format --output=none --set-exit-if-changed lib test` | **204 of 242 files** differ from `dart format` (advisory in CI) |
+
+> **CI Note:** `assets/audio/` is intentionally excluded from the public Git repository pending formal audio rights clearance (see [`THIRD_PARTY_LICENSE_AUDIT.md`](THIRD_PARTY_LICENSE_AUDIT.md)). Because `pubspec.yaml` still lists `assets/audio/`, the `android-debug-build` job in `.github/workflows/ci.yml` requires either removing that asset entry or adding cleared audio files before succeeding on CI.
 
 ---
 
@@ -129,11 +131,11 @@ Every major architectural choice in NOOR is documented below with what was decid
 | :--- | :--- | :--- |
 | **Quran** | Uthmani Hafs text (114 Surahs, 6,236 Ayahs, 604 pages), Mushaf & Ayah-by-Ayah modes, ClearQuran English translation, deterministic transliteration, bookmarks, last-read resume, diacritic-insensitive search, Hifz mode | **IMPLEMENTED** |
 | **Audio** | `just_audio` + `audio_service` player, resumable Surah/Ayah downloads, pronunciation repeat/speed modal, Qari Anas Adam (27 Surahs, CC BY-SA 4.0) | **IMPLEMENTED** |
-| **Audio (Classical Reciters)** | Al-Husary, Al-Minshawi, AbdulBaset, Alafasy, Quran Foundation API (12 reciters) | **NOT IMPLEMENTED / GATED** (Fail-closed `AudioLicensingException` pending rights) |
-| **Prayer & Alarms** | Offline astronomical prayer times (`adhan_dart`, 7 methods, Shafi/Hanafi), wall-clock IANA timezones, rolling local notifications, Fajr alarm, Android `PrayerAppWidgetProvider` | **IMPLEMENTED** (Android 13+ runtime prompt QA on physical device pending) |
+| **Audio (Classical Reciters)** | Al-Husary, Al-Minshawi, AbdulBaset, Alafasy, Quran Foundation API (12 reciters) | **PLANNED / GATED** (Fail-closed `AudioLicensingException` pending rights) |
+| **Prayer & Alarms** | Offline astronomical prayer times (`adhan_dart`, 7 methods, Shafi/Hanafi), wall-clock IANA timezones, rolling local notifications, Fajr alarm, Android `PrayerAppWidgetProvider` | **PARTIALLY IMPLEMENTED** (Implemented; Android 13+ runtime prompt QA on physical device **UNCONFIRMED**) |
 | **Qibla** | Great-circle Kaaba azimuth, offline NOAA WMM2025 Degree-12 spherical harmonic declination (`geomagnetic_service.dart`), circular low-pass compass filter | **IMPLEMENTED** |
 | **Hadith & Adhkar** | Forty Hadith of An-Nawawi (42/42) + 25 HadeethEnc supplications with commentary (`HadeethEncDetailSheet`), 28 daily Adhkar, 13/15 Daily Sunnah (2 withheld fail-closed), Ruqyah, Digital Tasbeeh | **IMPLEMENTED** |
-| **Tracking & Planning** | Khatmah planner, daily worship tracker & pause mode, Qada tracker, fasting & personal habits, Islamic Share Card studio, Hijri calendar & Ramadan hub | **IMPLEMENTED** (Worship pause terminology pending scholarly review) |
+| **Tracking & Planning** | Khatmah planner, daily worship tracker & pause mode, Qada tracker, fasting & personal habits, Islamic Share Card studio, Hijri calendar & Ramadan hub | **PARTIALLY IMPLEMENTED** (Implemented; worship pause terminology **UNCONFIRMED** pending scholarly review) |
 | **Reference** | 99 Names of Allah, Wudu & Salah guide, Hajj & Umrah guide, Arabic Alphabet & Tajweed guide | **IMPLEMENTED** |
 | **Data Safety** | Drift Schema v2, atomic JSON backup/restore via platform document pickers, Content Provenance screen | **IMPLEMENTED** |
 | **Platform / Ecosystem** | iOS WidgetKit, additional UI languages beyond Arabic/English | **PLANNED** |
@@ -186,7 +188,7 @@ NOOR is a charitable community project. Before contributing, please read:
 
 ## Intellectual Property, License Status & Third-Party Notices
 
-- **Copyright:** `Copyright © 2026 NOOR Project. All Rights Reserved, except where explicitly stated otherwise.` See [`COPYRIGHT`](COPYRIGHT).
+- **Copyright & Ownership:** `Copyright © 2026 NOOR Project. All Rights Reserved, except where explicitly stated otherwise.` See [`COPYRIGHT`](COPYRIGHT) and [`OWNERSHIP_AND_RIGHTS.md`](OWNERSHIP_AND_RIGHTS.md).
 - **Proposed License Status (`DRAFT`):** NOOR's intended non-commercial license (**NOOR Community Non-Commercial Source License**) is documented in [`LICENSE-DRAFT.md`](LICENSE-DRAFT.md) and is **currently a DRAFT awaiting formal legal review**. Until a final binding `LICENSE` is approved and published, all rights remain reserved and no commercial use or commercial redistribution is authorized without prior written permission. See [`LEGAL_REVIEW_CHECKLIST.md`](LEGAL_REVIEW_CHECKLIST.md).
 - **Brand Protection:** See [`BRANDING.md`](BRANDING.md) for rules governing the **NOOR | نور** name, logo, and official vs. unofficial forks.
 - **Third-Party License Audit:** See [`THIRD_PARTY_LICENSE_AUDIT.md`](THIRD_PARTY_LICENSE_AUDIT.md) and [`licenses/THIRD_PARTY_NOTICES.md`](licenses/THIRD_PARTY_NOTICES.md). Nothing in `LICENSE-DRAFT.md` relicenses third-party packages, Quranic texts, translations, Hadith corpora, fonts, or audio assets.
