@@ -57,11 +57,11 @@ NOOR includes a GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/
 | Check | Command | Current Observed Result (Local) |
 | :--- | :--- | :--- |
 | **Static Analysis** | `flutter analyze --no-pub` | **0 issues found** (0 errors, 0 warnings, 0 infos) |
-| **Automated Tests** | `flutter test --no-pub` | **550 passed, 5 failed** (555 total; remaining failures in `onboarding_startup_test.dart`, `quran_reading_modes_test.dart`, `kfgqpc_audio_catalog_test.dart`) |
+| **Automated Tests** | `flutter test --no-pub` | **554 passed, 1 failed, 0 skipped** (555 total; remaining failure in `test/services/audio/kfgqpc_audio_catalog_test.dart:119` regarding `isLicenseVerified`) |
 | **Release Licensing Gate** | `dart run tool/licensing/validate_release_licensing.dart --mode=release` | **PASSED** (Exit Code 0) |
 | **Code Formatting** | `dart format --output=none --set-exit-if-changed lib test` | **204 of 242 files** differ from `dart format` (advisory in CI) |
 
-> **CI Note:** `assets/audio/` is intentionally excluded from the public Git repository pending formal audio rights clearance (see [`THIRD_PARTY_LICENSE_AUDIT.md`](THIRD_PARTY_LICENSE_AUDIT.md)). Because `pubspec.yaml` still lists `assets/audio/`, the `android-debug-build` job in `.github/workflows/ci.yml` requires either removing that asset entry or adding cleared audio files before succeeding on CI.
+> **Audio Asset Note:** Unverified local `assets/audio/` files are excluded from the public repository and removed from `pubspec.yaml` pending formal audio rights clearance (see [`THIRD_PARTY_LICENSE_AUDIT.md`](THIRD_PARTY_LICENSE_AUDIT.md)).
 
 ---
 

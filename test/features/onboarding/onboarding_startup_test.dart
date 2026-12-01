@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -22,9 +23,27 @@ void main() {
     mockDb = NoorDatabase.forTesting(NativeDatabase.memory());
     SharedPreferences.setMockInitialValues({});
     OnboardingPreferences.setForTesting(false);
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dexterous.com/flutter/local_notifications'),
+      (call) async => call.method == 'initialize' ? true : null,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('org.noor.noor/alarm'),
+      (call) async => null,
+    );
   });
 
   tearDown(() async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dexterous.com/flutter/local_notifications'),
+      null,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('org.noor.noor/alarm'),
+      null,
+    );
     await mockDb.close();
     OnboardingPreferences.setForTesting(false);
   });
@@ -78,6 +97,7 @@ void main() {
     // Tap Continue
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
 
     // Verify user is now on HomeScreen
@@ -118,6 +138,7 @@ void main() {
     // Default selection is Arabic; tap 'متابعة'
     await tester.ensureVisible(find.text('متابعة'));
     await tester.tap(find.text('متابعة'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -148,6 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);

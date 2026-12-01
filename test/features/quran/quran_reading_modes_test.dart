@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:noor/core/localization/generated/app_localizations.dart';
 import 'package:noor/core/providers/database_providers.dart';
+import 'package:noor/services/audio/audio_providers.dart';
+import 'package:noor/services/audio/default_audio_provider.dart';
 import 'package:noor/core/theme/app_theme.dart';
 import 'package:noor/core/widgets/ayah_rosette.dart';
 import 'package:noor/data/database/drift/tables/content_provenance_tables.dart';
@@ -19,10 +21,12 @@ Widget _buildTestApp({
   required NoorDatabase db,
   int initialSurahNumber = 1,
   Locale locale = const Locale('ar'),
+  List<Override> extraOverrides = const [],
 }) {
   return ProviderScope(
     overrides: [
       databaseProvider.overrideWithValue(db),
+      ...extraOverrides,
     ],
     child: MaterialApp(
       locale: locale,
@@ -135,7 +139,18 @@ void main() {
 
   group('Quran Reading Modes Suite (Existing Ayah-by-Ayah & Optional Mushaf)', () {
     testWidgets('1. Existing Ayah-by-Ayah mode is default and completely unchanged', (tester) async {
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Mode toggle button is accessible
@@ -154,7 +169,18 @@ void main() {
     });
 
     testWidgets('2. Switching to Mushaf mode renders continuous Mushaf layout and persists preference', (tester) async {
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Tap toggle button to switch to Mushaf mode
@@ -177,7 +203,18 @@ void main() {
       // Start in Mushaf mode
       SharedPreferences.setMockInitialValues({'quran_reading_mode': 'mushaf'});
 
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Verified: loaded and maintained Mushaf mode
@@ -225,7 +262,18 @@ void main() {
     testWidgets('5. In existing Ayah-by-Ayah mode, ayah action bottom sheet and audio dialog work truthfully', (tester) async {
       SharedPreferences.setMockInitialValues({'quran_reading_mode': 'ayah_by_ayah'});
 
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Tap on an ayah card to open action sheet
@@ -253,7 +301,18 @@ void main() {
     });
 
     testWidgets('6. Switching modes preserves reading state and does not reset position', (tester) async {
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       // In Ayah-by-Ayah mode, select an ayah by tapping it
@@ -287,7 +346,18 @@ void main() {
       // Start in Mushaf mode
       SharedPreferences.setMockInitialValues({'quran_reading_mode': 'mushaf'});
 
-      await tester.pumpWidget(_buildTestApp(db: db));
+      await tester.pumpWidget(
+        _buildTestApp(
+          db: db,
+          extraOverrides: [
+            audioProvider.overrideWithValue(
+              DefaultAudioProvider(
+                clearedReciters: const [DefaultAudioProvider.anasAdamReciter],
+              ),
+            ),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(MushafContinuousView), findsOneWidget);
