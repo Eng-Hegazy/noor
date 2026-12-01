@@ -1,6 +1,6 @@
 # NOOR | نور
 
-**A free, offline-first Islamic application built for everyone — focused on privacy, accessibility, religious accuracy, and lasting charitable benefit (*Sadaqah Jariyah*).**
+**A free, offline-first Islamic application built for everyone  focused on privacy, accessibility, religious accuracy, and lasting charitable benefit (*Sadaqah Jariyah*).**
 
 [![NOOR CI](https://github.com/Eng-Hegazy/noor/actions/workflows/ci.yml/badge.svg)](https://github.com/Eng-Hegazy/noor/actions/workflows/ci.yml)
 
