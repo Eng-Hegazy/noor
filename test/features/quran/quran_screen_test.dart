@@ -191,5 +191,52 @@ void main() {
       // Transliteration text should be hidden
       expect(find.textContaining('Bismil-lāhir-Raḥmānir-Raḥīm'), findsNothing);
     });
+
+    testWidgets('Memorization Mode masks verses, reveals on tap, and allows re-hiding', (tester) async {
+      await tester.pumpWidget(
+        _buildQuranTestApp(
+          db: db,
+          home: const QuranReaderScreen(initialSurahNumber: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially verse text is directly visible
+      expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsOneWidget);
+      expect(find.textContaining('hidden'), findsNothing);
+
+      // Find and tap the Memorization Mode toggle in AppBar
+      final hifzButton = find.byTooltip('Memorization Mode');
+      expect(hifzButton, findsOneWidget);
+      await tester.tap(hifzButton);
+      await tester.pumpAndSettle();
+
+      // Verse text is now masked!
+      expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsNothing);
+      expect(find.textContaining('Ayah 1 hidden'), findsOneWidget);
+
+      // Tap the masked box to reveal the Ayah
+      await tester.tap(find.textContaining('Ayah 1 hidden'));
+      await tester.pumpAndSettle();
+
+      // Now the verse is revealed and "Hide again" button is shown
+      expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsOneWidget);
+      expect(find.text('Hide again'), findsOneWidget);
+
+      // Tap "Hide again"
+      await tester.tap(find.text('Hide again'));
+      await tester.pumpAndSettle();
+
+      // It is masked again
+      expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsNothing);
+      expect(find.textContaining('Ayah 1 hidden'), findsOneWidget);
+
+      // Toggle off Memorization Mode
+      await tester.tap(hifzButton);
+      await tester.pumpAndSettle();
+
+      // Verse is back to normal display
+      expect(find.textContaining('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsOneWidget);
+    });
   });
 }

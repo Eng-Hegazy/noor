@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../../../core/accessibility/accessible_tap_target.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/localization/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../data/repositories/daily_sunnah_repository.dart';
+import '../../../sharing/presentation/screens/sharing_home_screen.dart';
 
 /// Daily Sunnah Reflection Card for the Home screen.
 ///
@@ -90,7 +90,10 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
     final refText = widget.attribution ?? _item?.reference ?? '';
     final engText = widget.englishText ?? _item?.englishText ?? '';
 
-    final shareString = '$text\n\n$engText\n\n[$refText]\n(عبر تطبيق نُور - NOOR)';
+    final hasEnglish = engText.trim().isNotEmpty;
+    final shareString = hasEnglish
+        ? '$text\n\n$engText\n\n[$refText]\n(عبر تطبيق نور الرحمن - Noor)'
+        : '$text\n\n[$refText]\n(عبر تطبيق نور الرحمن - Noor)';
     await Clipboard.setData(ClipboardData(text: shareString));
 
     if (mounted) {
@@ -202,44 +205,89 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
                                 style: AppTypography.hadithArabic(context).copyWith(fontSize: 16),
                                 textDirection: TextDirection.rtl,
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                h.englishText,
-                                style: AppTypography.bodySmall(context).copyWith(
-                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                  fontStyle: FontStyle.italic,
+                              if (h.englishText.trim().isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  h.englishText,
+                                  style: AppTypography.bodySmall(context).copyWith(
+                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(height: 6),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    h.reference,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? AppColors.gold : AppColors.goldMuted,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          h.reference,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark ? AppColors.gold : AppColors.goldMuted,
+                                          ),
+                                        ),
+                                        if (!isArabic && h.attributionLicense != null) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Translation: ${h.attributionLicense}',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.copy_rounded, size: 16),
-                                    tooltip: isArabic ? 'نسخ' : 'Copy',
-                                    onPressed: () {
-                                      Clipboard.setData(
-                                        ClipboardData(
-                                          text: '${h.arabicText}\n\n${h.englishText}\n\n[${h.reference}]',
-                                        ),
-                                      );
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            isArabic ? 'تم نسخ الحديث' : 'Hadith copied',
-                                          ),
-                                          duration: const Duration(seconds: 1),
-                                        ),
-                                      );
-                                    },
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.palette_outlined, size: 16),
+                                        tooltip: isArabic ? 'تصميم بطاقة' : 'Share Card',
+                                        onPressed: () {
+                                          Navigator.pop(modalCtx);
+                                          context.push(
+                                            '/sharing',
+                                            extra: ShareCardPayload(
+                                              contentType: ShareContentType.hadith,
+                                              dailySunnahItem: h,
+                                              hadithNumber: int.tryParse(h.hadithNumber),
+                                              arabicText: h.arabicText,
+                                              englishText: h.englishText,
+                                              reference: h.reference,
+                                              narratorArabic: h.narratorArabic,
+                                              narratorEnglish: h.narratorEnglish,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.copy_rounded, size: 16),
+                                        tooltip: isArabic ? 'نسخ' : 'Copy',
+                                        onPressed: () {
+                                          final copyText = h.englishText.trim().isNotEmpty
+                                              ? '${h.arabicText}\n\n${h.englishText}\n\n[${h.reference}]'
+                                              : '${h.arabicText}\n\n[${h.reference}]';
+                                          Clipboard.setData(
+                                            ClipboardData(text: copyText),
+                                          );
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                isArabic ? 'تم نسخ الحديث' : 'Hadith copied',
+                                              ),
+                                              duration: const Duration(seconds: 1),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -281,42 +329,72 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    size: 20,
-                    color: isDark ? AppColors.gold : AppColors.goldMuted,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSubtle(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.accentBorder(context),
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.spa_rounded,
+                        size: 22,
+                        color: AppColors.accent(context),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.md),
                   Text(
                     l10n.dailySunnah,
-                    style: AppTypography.cardTitle(context),
+                    style: AppTypography.cardTitle(context).copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
-              AccessibleTapTarget(
-                semanticLabel: _reflected ? 'Reflected today' : 'Reflect on Sunnah',
+              InkWell(
                 onTap: _toggleReflected,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _reflected ? Icons.check_circle : Icons.radio_button_unchecked,
-                      size: 20,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _reflected
+                        ? AppColors.mintPrimary.withValues(alpha: 0.15)
+                        : (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
                       color: _reflected
-                          ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                          ? AppColors.mintPrimary
+                          : (isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _reflected ? (isArabic ? 'تم التأمل' : 'Reflected') : l10n.reflectDone,
-                      style: AppTypography.caption(context).copyWith(
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _reflected ? Icons.check_circle : Icons.radio_button_unchecked,
+                        size: 16,
                         color: _reflected
-                            ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                        fontWeight: _reflected ? FontWeight.bold : FontWeight.normal,
+                            ? AppColors.mintPrimary
+                            : AppColors.textSecondary(context),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Text(
+                        _reflected ? (isArabic ? 'تم التأمل' : 'Reflected') : l10n.reflectDone,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _reflected
+                              ? AppColors.mintPrimary
+                              : AppColors.textSecondary(context),
+                          fontWeight: _reflected ? FontWeight.bold : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -329,13 +407,14 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
           ),
           if (!isArabic) ...[
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              displayEnglish,
-              style: AppTypography.bodyMedium(context).copyWith(
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                fontStyle: FontStyle.italic,
+            if (displayEnglish.trim().isNotEmpty)
+              Text(
+                displayEnglish,
+                style: AppTypography.bodyMedium(context).copyWith(
+                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
-            ),
           ],
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -345,6 +424,16 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (!isArabic && currentItem.attributionLicense != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Translation: ${currentItem.attributionLicense}',
+              style: AppTypography.caption(context).copyWith(
+                fontSize: 10,
+                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           // Actions row: Share, Bookmark, and Browse library
           Row(
@@ -365,6 +454,31 @@ class _DailySunnahCardState extends ConsumerState<DailySunnahCard> {
                 tooltip: isArabic ? 'حفظ الحديث' : 'Bookmark Hadith',
                 onPressed: _toggleBookmark,
                 visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                icon: const Icon(Icons.palette_outlined, size: 18),
+                tooltip: isArabic ? 'تصميم بطاقة مشاركة' : 'Generate Share Card',
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  final it = _item;
+                  if (it != null) {
+                    context.push(
+                      '/sharing',
+                      extra: ShareCardPayload(
+                        contentType: ShareContentType.hadith,
+                        dailySunnahItem: it,
+                        hadithNumber: int.tryParse(it.hadithNumber),
+                        arabicText: it.arabicText,
+                        englishText: it.englishText,
+                        reference: it.reference,
+                        narratorArabic: it.narratorArabic,
+                        narratorEnglish: it.narratorEnglish,
+                      ),
+                    );
+                  } else {
+                    context.push('/sharing');
+                  }
+                },
               ),
               IconButton(
                 icon: const Icon(Icons.share_outlined, size: 18),

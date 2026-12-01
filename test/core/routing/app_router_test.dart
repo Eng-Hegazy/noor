@@ -31,7 +31,7 @@ void main() {
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text("Qur'an"), findsOneWidget);
-    expect(find.text('Prayer & Qibla'), findsOneWidget);
+    expect(find.text('Worship'), findsOneWidget);
   });
 
   testWidgets('invalid route displays localized NOOR error UI and allows return to home',

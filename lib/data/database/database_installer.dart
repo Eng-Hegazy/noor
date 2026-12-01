@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'seed_content_updater.dart';
 
 /// Result status of a database installation attempt.
 enum DatabaseInstallationStatus {
@@ -108,6 +111,16 @@ class DatabaseInstaller {
       if (length > 0) {
         // Database already exists with content and potential user state.
         // DO NOT OVERWRITE.
+        // Ensure installed seed hash is recorded so subsequent seed syncs take the instant fast-path.
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          if (!prefs.containsKey(SeedContentUpdater.defaultInstalledSeedHashKey)) {
+            await prefs.setString(
+              SeedContentUpdater.defaultInstalledSeedHashKey,
+              expectedSha256 ?? canonicalDatabaseSha256,
+            );
+          }
+        } catch (_) {}
         return DatabaseInstallationStatus.alreadyInstalled;
       } else {
         // File exists but is empty (0 bytes) from an interrupted process.
@@ -187,9 +200,13 @@ class DatabaseInstaller {
       }
 
       // Also clean up any legacy .tmp files if present
-      final legacyTmp = File('${targetFile.path}.tmp');
-      if (await legacyTmp.exists()) {
-        await legacyTmp.delete();
+      // Record installed seed hash so SeedContentUpdater knows this version is installed
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final finalHash = expectedSha256 ?? sha256.convert(bytes).toString().toLowerCase();
+        await prefs.setString(SeedContentUpdater.defaultInstalledSeedHashKey, finalHash);
+      } catch (_) {
+        // Ignored if SharedPreferences is not configured in test environments
       }
 
       return DatabaseInstallationStatus.installedFresh;

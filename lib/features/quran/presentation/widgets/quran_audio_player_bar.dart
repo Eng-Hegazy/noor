@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/accessibility/accessible_tap_target.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../services/audio/default_audio_provider.dart';
 import '../../application/quran_audio_controller.dart';
 import '../screens/reciters_downloads_screen.dart';
 import 'reciter_selector_sheet.dart';
@@ -79,7 +80,9 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            '$surahName • ${isArabic ? "الآية $currentAyah" : "Ayah $currentAyah"}',
+                            audioState.isFullSurahPlayback
+                                ? '$surahName • ${isArabic ? "السورة كاملة" : "Full Surah"}'
+                                : '$surahName • ${isArabic ? "الآية $currentAyah" : "Ayah $currentAyah"}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14,
@@ -142,6 +145,51 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Builder(
+                          builder: (context) {
+                            String reciterLicense;
+                            Color badgeColor;
+                            if (audioState.reciterId.startsWith('qf_')) {
+                              reciterLicense = isArabic ? 'تلاوة معتمدة' : 'Official Recitation';
+                              badgeColor = Colors.teal;
+                            } else if (audioState.reciterId == 'anas_adam_cc_by_sa') {
+                              reciterLicense = 'CC BY-SA 4.0';
+                              badgeColor = Colors.teal;
+                            } else if (audioState.reciterId == 'aaqib_azeez_cc0') {
+                              reciterLicense = DefaultAudioProvider.aaqibAzeezReciter.getSurahLicense(surahNumber);
+                              badgeColor = Colors.teal;
+                            } else {
+                              reciterLicense = isArabic ? 'تلاوة معتمدة' : 'Official Recitation';
+                              badgeColor = Colors.teal;
+                            }
+
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: badgeColor.withValues(alpha: 0.5),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                reciterLicense,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: badgeColor == Colors.teal ? Colors.tealAccent : Colors.amberAccent,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -289,7 +337,9 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                 onTap: () {
                   final nextCount = audioState.repeatCount == 1
                       ? 3
-                      : (audioState.repeatCount == 3 ? 5 : 1);
+                      : (audioState.repeatCount == 3
+                          ? 5
+                          : (audioState.repeatCount == 5 ? 10 : 1));
                   audioCtrl.setRepeatCount(nextCount);
                 },
                 child: Container(
@@ -318,6 +368,20 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                             color: AppColors.gold,
                           ),
                         ),
+                        if (audioState.repeatDelaySeconds > 0) ...[
+                          const SizedBox(width: 2),
+                          Text(
+                            '+${audioState.repeatDelaySeconds}s',
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ],
+                      if (audioState.isWaitingRepeatDelay) ...[
+                        const SizedBox(width: 2),
+                        const Icon(Icons.pause, size: 10, color: Colors.amberAccent),
                       ],
                     ],
                   ),
@@ -339,7 +403,13 @@ class QuranAudioPlayerBar extends ConsumerWidget {
                 semanticLabel: audioState.isPlaying
                     ? (isArabic ? 'إيقاف مؤقت' : 'Pause recitation')
                     : (isArabic ? 'تشغيل التلاوة' : 'Play recitation'),
-                onTap: () => audioCtrl.togglePlayPauseAyah(surahNumber, currentAyah),
+                onTap: () {
+                  if (audioState.reciterId == 'anas_adam_cc_by_sa' || audioState.isFullSurahPlayback) {
+                    audioCtrl.togglePlayPauseSurah(surahNumber);
+                  } else {
+                    audioCtrl.togglePlayPauseAyah(surahNumber, currentAyah);
+                  }
+                },
                 child: Container(
                   width: 46,
                   height: 46,

@@ -79,12 +79,12 @@ void main() {
       expect(rows, isEmpty);
     });
 
-    test('PRAGMA user_version is 1', () async {
+    test('PRAGMA user_version is 2 after schema migration', () async {
       final row = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(row.data['user_version'], 1);
+      expect(row.data['user_version'], 2);
     });
 
-    test('All 11 Drift schema tables exist', () async {
+    test('All 13 Drift schema tables exist', () async {
       final rows = await db
           .customSelect("SELECT name FROM sqlite_master WHERE type = 'table';")
           .get();
@@ -102,6 +102,8 @@ void main() {
         'app_settings',
         'notification_preferences',
         'downloaded_audio',
+        'daily_worship_records',
+        'khatmah_plans',
       ];
 
       for (final table in expectedTables) {

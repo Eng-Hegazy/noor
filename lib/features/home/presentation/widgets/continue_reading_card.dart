@@ -7,7 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/ayah_rosette.dart';
 
 /// Continue Reading Card for the Home screen.
 ///
@@ -53,86 +52,98 @@ class ContinueReadingCard extends StatelessWidget {
       }
     }
 
+    final progressPercent = ((pageNumber.clamp(1, 604) / 604) * 100).toInt();
+
     return AppCard(
       onTap: handleResume,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.menu_book,
-                    size: 20,
-                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    l10n.continueReading,
-                    style: AppTypography.cardTitle(context),
-                  ),
-                ],
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.accentSubtle(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.accentBorder(context),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurfaceSubtle
-                      : AppColors.lightSurfaceSubtle,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Text(
-                  l10n.lastRead,
-                  style: AppTypography.caption(context).copyWith(
-                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+            ),
+            child: Center(
+              child: Icon(
+                Icons.menu_book_rounded,
+                color: AppColors.accent(context),
+                size: 22,
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${l10n.continueReading} • $metadataString',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  displayName,
+                  style: AppTypography.cardTitle(context).copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: pageNumber.clamp(1, 604) / 604,
+                    minHeight: 5,
+                    backgroundColor: isDark
+                        ? AppColors.darkSurfaceSubtle
+                        : const Color(0xFFEDF0F5),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppColors.accent(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              AyahRosette(
-                ayahNumber: ayahNumber,
-                size: 42,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      style: AppTypography.cardTitle(context).copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      metadataString,
-                      style: AppTypography.bodySmall(context),
-                    ),
-                  ],
+              Text(
+                '$progressPercent%',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.accent(context),
                 ),
               ),
+              const SizedBox(height: 4),
               AccessibleTapTarget(
                 semanticLabel: l10n.continueReading,
                 onTap: handleResume,
                 child: Container(
-                  padding: const EdgeInsets.all(10),
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.tealPrimaryDark : AppColors.tealPrimary,
-                    shape: BoxShape.circle,
+                    color: AppColors.accent(context),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 22,
+                  child: const Center(
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                 ),
               ),

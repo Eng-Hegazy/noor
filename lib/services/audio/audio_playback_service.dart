@@ -1,7 +1,7 @@
 import 'package:just_audio/just_audio.dart';
 
-/// Wraps just_audio + audio_service for Qur'an recitation playback
-/// (background playback, lock-screen controls, queue, sleep timer, seeking).
+/// Wraps just_audio for Qur'an recitation playback
+/// (offline file playback, streaming, seeking, playback speed, loop mode, sleep timer).
 abstract interface class AudioPlaybackService {
   Future<void> play(String localFilePath);
   Future<void> playUrl(String url);

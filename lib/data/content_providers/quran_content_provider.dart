@@ -13,8 +13,9 @@ abstract interface class QuranContentProvider {
 
   Future<List<TranslationText>> getTranslationsForSurah(
     int surahNumber,
-    String languageCode,
-  );
+    String languageCode, {
+    String? translationId,
+  });
 
   Future<List<TranslationText>> getTransliterationsForSurah(
     int surahNumber,

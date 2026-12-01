@@ -55,6 +55,11 @@ void main() {
       expect(find.textContaining('SIL Open Font License 1.1'), findsOneWidget);
 
       // Sadaqah Jariyah & zero ads/tracking pledge
+      await tester.scrollUntilVisible(
+        find.text('Sadaqah Jariyah (صدقة جارية)'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Sadaqah Jariyah (صدقة جارية)'), findsOneWidget);
       expect(find.textContaining('zero ads, zero tracking, zero telemetries'), findsOneWidget);
     });

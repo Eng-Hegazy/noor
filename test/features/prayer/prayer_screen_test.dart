@@ -70,10 +70,17 @@ void main() {
     });
 
     testWidgets('allows toggling prayer reminder notification state', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(_buildPrayerTestApp());
       await tester.pumpAndSettle();
 
       final firstReminder = find.byIcon(Icons.notifications_active_outlined).first;
+      await tester.ensureVisible(firstReminder);
+      await tester.pumpAndSettle();
       await tester.tap(firstReminder);
       await tester.pumpAndSettle();
 

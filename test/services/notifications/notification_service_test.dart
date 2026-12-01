@@ -13,23 +13,37 @@ class MockNotificationService extends NotificationService {
   bool testAlarmTriggered = false;
   bool testPrayerTriggered = false;
 
+  bool exactAlarmsPermitted = true;
+
   @override
   Future<void> initialize() async {
     isInitialized = true;
   }
 
   @override
-  Future<void> schedulePrayerNotification({
+  Future<bool> canScheduleExactAlarms() async => exactAlarmsPermitted;
+
+  @override
+  Future<bool> requestExactAlarmsPermission() async {
+    permissionsRequested = true;
+    return exactAlarmsPermitted;
+  }
+
+  @override
+  Future<AlarmSchedulingResult> schedulePrayerNotification({
     required String prayerName,
     required DateTime time,
     String? title,
     String? body,
   }) async {
     scheduled.add(prayerName);
+    return exactAlarmsPermitted
+        ? AlarmSchedulingResult.exact
+        : AlarmSchedulingResult.inexactFallback;
   }
 
   @override
-  Future<void> schedulePrayerWithId({
+  Future<AlarmSchedulingResult> schedulePrayerWithId({
     required int id,
     required String prayerName,
     required DateTime time,
@@ -40,10 +54,13 @@ class MockNotificationService extends NotificationService {
   }) async {
     scheduled.add(prayerName);
     scheduledIds.add(id);
+    return exactAlarmsPermitted
+        ? AlarmSchedulingResult.exact
+        : AlarmSchedulingResult.inexactFallback;
   }
 
   @override
-  Future<void> scheduleFajrAlarm({
+  Future<AlarmSchedulingResult> scheduleFajrAlarm({
     required int id,
     required DateTime time,
     required String title,
@@ -53,6 +70,9 @@ class MockNotificationService extends NotificationService {
   }) async {
     scheduled.add('fajr_alarm');
     scheduledIds.add(id);
+    return exactAlarmsPermitted
+        ? AlarmSchedulingResult.exact
+        : AlarmSchedulingResult.inexactFallback;
   }
 
   @override
@@ -175,6 +195,28 @@ void main() {
         body: 'Body',
       );
       expect(service.testPrayerTriggered, isTrue);
+    });
+
+    test('MockNotificationService reports exact vs fallback scheduling accurately', () async {
+      final service = MockNotificationService();
+
+      // When exact is permitted
+      service.exactAlarmsPermitted = true;
+      expect(await service.canScheduleExactAlarms(), isTrue);
+      final exactRes = await service.schedulePrayerNotification(
+        prayerName: 'fajr',
+        time: DateTime.now().add(const Duration(hours: 1)),
+      );
+      expect(exactRes, equals(AlarmSchedulingResult.exact));
+
+      // When exact is denied
+      service.exactAlarmsPermitted = false;
+      expect(await service.canScheduleExactAlarms(), isFalse);
+      final fallbackRes = await service.schedulePrayerNotification(
+        prayerName: 'fajr',
+        time: DateTime.now().add(const Duration(hours: 1)),
+      );
+      expect(fallbackRes, equals(AlarmSchedulingResult.inexactFallback));
     });
   });
 }

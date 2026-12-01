@@ -1,3 +1,4 @@
+import 'notification_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -77,11 +78,12 @@ class AppSettingsState {
 }
 
 class SettingsNotifier extends StateNotifier<AppSettingsState> {
-  SettingsNotifier(this._repo) : super(AppSettingsState.initial()) {
+  SettingsNotifier(this._repo, [this._ref]) : super(AppSettingsState.initial()) {
     _load();
   }
 
   final SettingsRepository _repo;
+  final Ref? _ref;
 
   Future<void> _load() async {
     final setting = await _repo.getSettings();
@@ -91,6 +93,11 @@ class SettingsNotifier extends StateNotifier<AppSettingsState> {
   Future<void> setLanguage(String code) async {
     state = state.copyWith(languageCode: code);
     await _repo.updateLanguage(code);
+    if (_ref != null) {
+      try {
+        await _ref.read(notificationPreferencesProvider.notifier).syncSchedule();
+      } catch (_) {}
+    }
   }
 
   Future<void> setThemeMode(String mode) async {
@@ -116,5 +123,5 @@ class SettingsNotifier extends StateNotifier<AppSettingsState> {
 
 final appSettingsProvider = StateNotifierProvider<SettingsNotifier, AppSettingsState>((ref) {
   final repo = ref.watch(settingsRepositoryProvider);
-  return SettingsNotifier(repo);
+  return SettingsNotifier(repo, ref);
 });

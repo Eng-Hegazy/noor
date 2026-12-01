@@ -19,20 +19,29 @@ import 'notification_service.dart';
 class LocalNotificationService implements NotificationService {
   LocalNotificationService({
     FlutterLocalNotificationsPlugin? plugin,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    bool? isAndroid,
+  })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        _isAndroidOverride = isAndroid;
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final bool? _isAndroidOverride;
   bool _initialized = false;
 
+  bool get _isAndroid =>
+      _isAndroidOverride ?? (kIsWeb ? false : Platform.isAndroid);
+
   // Prayer Reminders Channel
-  static const String channelId = 'noor_prayer_channel';
+  // New channel ID lets Android apply sound settings after earlier silent channels.
+  static const String channelId = 'noor_prayer_reminder_v3';
   static const String channelName = 'مواقيت الصلاة / Prayer Reminders';
-  static const String channelDescription = 'تنبيهات مواقيت الصلاة اليومية في أوقاتها المحددة';
+  static const String channelDescription =
+      'تنبيهات مواقيت الصلاة اليومية في أوقاتها المحددة';
 
   // Dedicated High-Priority Fajr Alarm Channel
-  static const String fajrChannelId = 'noor_fajr_alarm_channel';
+  static const String fajrChannelId = 'noor_fajr_visual_silent_v3';
   static const String fajrChannelName = 'منبه الفجر المتقدم / Fajr Alarm';
-  static const String fajrChannelDescription = 'منبه عالي الأولوية للاستيقاظ لصلاة الفجر في موعدها';
+  static const String fajrChannelDescription =
+      'منبه عالي الأولوية للاستيقاظ لصلاة الفجر في موعدها';
 
   static const Map<String, int> _prayerIds = {
     'fajr': 101,
@@ -54,7 +63,8 @@ class LocalNotificationService implements NotificationService {
       // Timezone might already be initialized in test environment
     }
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -92,7 +102,6 @@ class LocalNotificationService implements NotificationService {
         importance: Importance.max,
         playSound: true,
         enableVibration: true,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
       );
       await androidPlugin.createNotificationChannel(fajrChannel);
     }
@@ -106,7 +115,7 @@ class LocalNotificationService implements NotificationService {
 
     if (kIsWeb) return false;
 
-    if (Platform.isAndroid) {
+    if (_isAndroid) {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (androidPlugin != null) {
@@ -129,7 +138,96 @@ class LocalNotificationService implements NotificationService {
   }
 
   @override
-  Future<void> schedulePrayerNotification({
+  Future<bool> canScheduleExactAlarms() async {
+    await initialize();
+
+    if (kIsWeb) return false;
+
+    if (_isAndroid) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        try {
+          final canSchedule =
+              await androidPlugin.canScheduleExactNotifications();
+          return canSchedule ?? false;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+    // iOS and macOS do not enforce Android SCHEDULE_EXACT_ALARM restrictions
+    return true;
+  }
+
+  @override
+  Future<bool> requestExactAlarmsPermission() async {
+    await initialize();
+
+    if (kIsWeb) return false;
+
+    if (_isAndroid) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        try {
+          final granted = await androidPlugin.requestExactAlarmsPermission();
+          return granted ?? false;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  DateTime? _lastRescheduledAt;
+
+  @override
+  Future<AlarmDiagnosticStatus> getAlarmDiagnostics() async {
+    await initialize();
+    bool notifGranted = false;
+    if (kIsWeb) {
+      notifGranted = false;
+    } else if (_isAndroid) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        notifGranted = await androidPlugin.areNotificationsEnabled() ?? false;
+      }
+    } else {
+      notifGranted = true;
+    }
+
+    final canExact = await canScheduleExactAlarms();
+    int count = 0;
+    try {
+      final pending = await _plugin.pendingNotificationRequests();
+      count = pending.length;
+    } catch (_) {}
+
+    return AlarmDiagnosticStatus(
+      notificationsPermissionGranted: notifGranted,
+      canScheduleExactAlarms: canExact,
+      activeScheduledCount: count,
+      timezoneId: tz.local.name,
+      lastRescheduledAt: _lastRescheduledAt,
+    );
+  }
+
+  @override
+  Future<void> rescheduleAllAlarms({
+    Future<void> Function()? onReschedule,
+  }) async {
+    await initialize();
+    if (onReschedule != null) {
+      await onReschedule();
+    }
+    _lastRescheduledAt = DateTime.now();
+  }
+
+  @override
+  Future<AlarmSchedulingResult> schedulePrayerNotification({
     required String prayerName,
     required DateTime time,
     String? title,
@@ -137,7 +235,7 @@ class LocalNotificationService implements NotificationService {
   }) async {
     final lowerName = prayerName.toLowerCase();
     final id = _prayerIds[lowerName] ?? 100;
-    await schedulePrayerWithId(
+    return schedulePrayerWithId(
       id: id,
       prayerName: prayerName,
       time: time,
@@ -147,7 +245,7 @@ class LocalNotificationService implements NotificationService {
   }
 
   @override
-  Future<void> schedulePrayerWithId({
+  Future<AlarmSchedulingResult> schedulePrayerWithId({
     required int id,
     required String prayerName,
     required DateTime time,
@@ -160,7 +258,7 @@ class LocalNotificationService implements NotificationService {
 
     final now = DateTime.now();
     if (time.isBefore(now)) {
-      return;
+      return AlarmSchedulingResult.failed;
     }
 
     final scheduledDate = tz.TZDateTime.from(time, tz.local);
@@ -191,18 +289,8 @@ class LocalNotificationService implements NotificationService {
     final notificationBody =
         body ?? 'It is time for the ${_capitalize(prayerName)} prayer.';
 
-    try {
-      await _plugin.zonedSchedule(
-        id,
-        notificationTitle,
-        notificationBody,
-        scheduledDate,
-        details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
-    } catch (_) {
+    final canExact = await canScheduleExactAlarms();
+    if (canExact) {
       try {
         await _plugin.zonedSchedule(
           id,
@@ -210,16 +298,36 @@ class LocalNotificationService implements NotificationService {
           notificationBody,
           scheduledDate,
           details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
         );
-      } catch (_) {}
+        return AlarmSchedulingResult.exact;
+      } catch (_) {
+        // Fall back gracefully to inexact if exact schedule fails
+      }
+    }
+
+    // Inexact fallback (when exact permission is denied or exact schedule fails)
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        notificationTitle,
+        notificationBody,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return AlarmSchedulingResult.inexactFallback;
+    } catch (_) {
+      return AlarmSchedulingResult.failed;
     }
   }
 
   @override
-  Future<void> scheduleFajrAlarm({
+  Future<AlarmSchedulingResult> scheduleFajrAlarm({
     required int id,
     required DateTime time,
     required String title,
@@ -231,7 +339,7 @@ class LocalNotificationService implements NotificationService {
 
     final now = DateTime.now();
     if (time.isBefore(now)) {
-      return;
+      return AlarmSchedulingResult.failed;
     }
 
     final scheduledDate = tz.TZDateTime.from(time, tz.local);
@@ -244,7 +352,7 @@ class LocalNotificationService implements NotificationService {
       priority: Priority.max,
       playSound: playSound,
       enableVibration: enableVibration,
-      fullScreenIntent: true,
+      fullScreenIntent: false,
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
     );
@@ -260,18 +368,8 @@ class LocalNotificationService implements NotificationService {
       iOS: darwinDetails,
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id,
-        title,
-        body,
-        scheduledDate,
-        details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
-    } catch (_) {
+    final canExact = await canScheduleExactAlarms();
+    if (canExact) {
       try {
         await _plugin.zonedSchedule(
           id,
@@ -279,11 +377,31 @@ class LocalNotificationService implements NotificationService {
           body,
           scheduledDate,
           details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
         );
-      } catch (_) {}
+        return AlarmSchedulingResult.exact;
+      } catch (_) {
+        // Fall back gracefully to inexact if exact schedule fails
+      }
+    }
+
+    // Inexact fallback
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return AlarmSchedulingResult.inexactFallback;
+    } catch (_) {
+      return AlarmSchedulingResult.failed;
     }
   }
 
@@ -320,9 +438,9 @@ class LocalNotificationService implements NotificationService {
       channelDescription: fajrChannelDescription,
       importance: Importance.max,
       priority: Priority.max,
-      playSound: true,
-      enableVibration: true,
-      fullScreenIntent: true,
+      playSound: false,
+      enableVibration: false,
+      fullScreenIntent: false,
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
     );
@@ -344,8 +462,8 @@ class LocalNotificationService implements NotificationService {
       channelDescription: channelDescription,
       importance: Importance.max,
       priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
+      playSound: false,
+      enableVibration: false,
     );
 
     const details = NotificationDetails(android: androidDetails);

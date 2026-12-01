@@ -101,20 +101,38 @@ abstract class AppLocalizations {
   /// The application name, shown on the splash screen and app switcher.
   ///
   /// In en, this message translates to:
-  /// **'NOOR'**
+  /// **'نور الرحمن - noor'**
   String get appName;
 
   /// No description provided for @navHome.
   ///
   /// In en, this message translates to:
-  /// **'Home'**
+  /// **'Today'**
   String get navHome;
+
+  /// No description provided for @navToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get navToday;
 
   /// No description provided for @navQuran.
   ///
   /// In en, this message translates to:
   /// **'Qur\'an'**
   String get navQuran;
+
+  /// No description provided for @navWorship.
+  ///
+  /// In en, this message translates to:
+  /// **'Worship'**
+  String get navWorship;
+
+  /// No description provided for @navLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get navLibrary;
 
   /// No description provided for @navPrayer.
   ///

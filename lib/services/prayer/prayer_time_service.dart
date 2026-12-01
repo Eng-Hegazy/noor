@@ -46,6 +46,29 @@ class PrayerSchedule {
       isLocationConfigured: false,
     );
   }
+
+  /// Duha (Chast) window starts ~20 min after sunrise and concludes ~15 min before Dhuhr.
+  DateTime get duhaStart => sunrise.add(const Duration(minutes: 20));
+  DateTime get duhaEnd => dhuhr.subtract(const Duration(minutes: 15));
+
+  Duration get _nightDuration {
+    final nextFajr = fajr.isBefore(maghrib) ? fajr.add(const Duration(days: 1)) : fajr;
+    return nextFajr.difference(maghrib);
+  }
+
+  /// Islamic Midnight (Nisf al-Layl): midpoint between sunset (Maghrib) and true dawn (Fajr).
+  DateTime get islamicMidnight {
+    return maghrib.add(Duration(milliseconds: (_nightDuration.inMilliseconds / 2).round()));
+  }
+
+  /// Last third of the night (Thuluth al-Layl al-Akhir): optimal time for Tahajjud & Istighfar.
+  DateTime get lastThirdStart {
+    return maghrib.add(Duration(milliseconds: (_nightDuration.inMilliseconds * 2 / 3).round()));
+  }
+
+  DateTime get lastThirdEnd {
+    return fajr.isBefore(maghrib) ? fajr.add(const Duration(days: 1)) : fajr;
+  }
 }
 
 class PrayerTimeService {

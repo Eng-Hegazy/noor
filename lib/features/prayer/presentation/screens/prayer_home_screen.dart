@@ -19,6 +19,7 @@ import '../../../../services/location/location_service.dart';
 import '../../../../services/prayer/prayer_time_service.dart';
 import '../../../qibla/presentation/widgets/qibla_compass.dart';
 import '../widgets/fajr_alarm_card.dart';
+import '../widgets/adhan_audio_card.dart';
 
 /// The production Prayer & Qibla screen for NOOR.
 ///
@@ -93,12 +94,17 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     if (!context.mounted) return;
 
     if (result.isSuccess) {
+      final isCached = result.location?.isCachedGps ?? false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isArabic
-                ? 'تم تحديث الموقع بنجاح عبر GPS'
-                : 'Location updated successfully via GPS',
+            isCached
+                ? (isArabic
+                    ? 'تم استخدام آخر موقع معروف (موقع محفوظ)'
+                    : 'Using last known location (cached fix)')
+                : (isArabic
+                    ? 'تم تحديث الموقع بنجاح عبر GPS'
+                    : 'Location updated successfully via GPS'),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -121,6 +127,16 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
           message = isArabic
               ? 'تم رفض إذن الموقع بشكل دائم. يرجى منحه من إعدادات التطبيق.'
               : 'Location permission is permanently denied. Please grant it in system settings.';
+          break;
+        case GpsError.staleLocation:
+          message = isArabic
+              ? 'الموقع المحفوظ في الجهاز قديم جداً. يرجى تفعيل GPS أو اختيار المدينة يدوياً.'
+              : 'Cached platform fix is too old. Please ensure GPS signal or select your city manually.';
+          break;
+        case GpsError.inaccurateLocation:
+          message = isArabic
+              ? 'دقة الموقع المحفوظ غير كافية لحساب المواقيت بدقة. يرجى اختيار المدينة يدوياً.'
+              : 'Cached location uncertainty is too high. Please select your city manually.';
           break;
         case GpsError.timeout:
           message = isArabic
@@ -503,8 +519,10 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              '${location.timezoneId} • ${location.isManual ? (isArabic ? "تحديد يدوي" : "Manual") : "GPS"}',
-                              style: AppTypography.caption(context).copyWith(fontSize: 11),
+                              '${location.timezoneId} • ${location.isManual ? (isArabic ? "تحديد يدوي" : "Manual") : (location.isCachedGps ? (isArabic ? "موقع محفوظ${location.cachedAgeDescription(isArabic) != null ? ' (${location.cachedAgeDescription(isArabic)})' : ''}" : "Cached GPS${location.cachedAgeDescription(false) != null ? ' (${location.cachedAgeDescription(false)})' : ''}") : "GPS")}',
+                              style: AppTypography.caption(context).copyWith(
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -573,6 +591,11 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
 
         const SizedBox(height: AppSpacing.md),
 
+        // Full recorded call to prayer audio
+        const AdhanAudioCard(),
+
+        const SizedBox(height: AppSpacing.md),
+
         // Daily Timetable
         ...prayers.map((item) {
           final prayer = item.$1;
@@ -629,8 +652,12 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
                     const SizedBox(width: AppSpacing.md),
                     AccessibleTapTarget(
                       semanticLabel: isNotifEnabled
-                          ? (isArabic ? 'تعطيل تنبيه $_formatPrayerName' : 'Disable notification')
-                          : (isArabic ? 'تفعيل تنبيه $_formatPrayerName' : 'Enable notification'),
+                          ? (isArabic
+                              ? 'تعطيل تنبيه ${_formatPrayerName(prayer, isArabic)}'
+                              : 'Disable notification for ${_formatPrayerName(prayer, isArabic)}')
+                          : (isArabic
+                              ? 'تفعيل تنبيه ${_formatPrayerName(prayer, isArabic)}'
+                              : 'Enable notification for ${_formatPrayerName(prayer, isArabic)}'),
                       onTap: () {
                         ref
                             .read(notificationPreferencesProvider.notifier)
@@ -651,34 +678,6 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
           );
         }),
         const SizedBox(height: AppSpacing.sm),
-        Center(
-          child: TextButton.icon(
-            onPressed: () async {
-              await ref
-                  .read(notificationPreferencesProvider.notifier)
-                  .testPrayerNotification();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      isArabic
-                          ? 'تم إرسال إشعار تجريبي لمواقيت الصلاة 🔔'
-                          : 'Test prayer notification sent 🔔',
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.notifications_active_outlined, size: 18),
-            label: Text(
-              isArabic
-                  ? 'اختبار إشعار الأذان الآن'
-                  : 'Test Prayer Alert Now',
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -715,6 +714,8 @@ class _PrayerHomeScreenState extends ConsumerState<PrayerHomeScreen>
     return QiblaCompass(
       latitude: location.latitude!,
       longitude: location.longitude!,
+      locationAccuracyMeters: location.accuracyMeters,
+      locationTimestamp: location.fixTimestamp,
     );
   }
 }

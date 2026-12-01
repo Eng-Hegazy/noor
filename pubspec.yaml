@@ -1,9 +1,9 @@
 name: noor
 description: >
-  NOOR — a free, global, offline-first Islamic app. No ads, no subscriptions,
+  نور الرحمن - noor — a free, global, offline-first Islamic app. No ads, no subscriptions,
   no paywalls, no forced registration, no AI.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -22,6 +22,7 @@ dependencies:
   # Local database
   drift: ^2.35.0
   sqlite3_flutter_libs: ^0.5.24
+  sqlite3: ^3.0.0
   path_provider: ^2.1.3
   path: ^1.9.0
   crypto: ^3.0.3
@@ -55,12 +56,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  integration_test:
-    sdk: flutter
   flutter_lints: ^4.0.0
   drift_dev: ^2.35.0
   build_runner: ^2.4.11
-  sqlite3: ^3.0.0
 
 
 flutter:
@@ -69,9 +67,12 @@ flutter:
   assets:
     - assets/database/noor.sqlite
     - assets/database/manifest.json
-    - assets/database/en.pickthall.txt
+    - assets/database/en.clearquran.txt
+    - assets/database/hadeethenc_nawawi_snapshot.json
+    - assets/database/hadeethenc_supplications_snapshot.json
     - assets/fonts/
     - assets/images/
+    - assets/audio/
 
   fonts:
     - family: AmiriQuran

@@ -13,6 +13,8 @@ class AccessibleTapTarget extends StatelessWidget {
     this.semanticHint,
     this.minWidth = 48.0,
     this.minHeight = 48.0,
+    this.borderRadius,
+    this.customBorder,
     super.key,
   });
 
@@ -22,6 +24,8 @@ class AccessibleTapTarget extends StatelessWidget {
   final String? semanticHint;
   final double minWidth;
   final double minHeight;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,8 @@ class AccessibleTapTarget extends StatelessWidget {
     if (onTap != null) {
       content = InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8.0),
+        borderRadius: customBorder == null ? (borderRadius ?? BorderRadius.circular(8.0)) : null,
+        customBorder: customBorder,
         child: content,
       );
     }

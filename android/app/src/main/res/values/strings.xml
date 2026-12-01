@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">نور الرحمن - noor</string>
+    <string name="widget_name">نور الرحمن - noor Prayer Times</string>
+    <string name="widget_description">Offline Islamic Prayer Times &amp; Hijri Calendar</string>
+    <string name="widget_default_prayer">Next Prayer</string>
+    <string name="widget_default_hijri">نور الرحمن - noor</string>
+</resources>

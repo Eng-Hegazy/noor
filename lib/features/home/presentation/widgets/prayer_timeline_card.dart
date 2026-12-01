@@ -44,44 +44,34 @@ class PrayerTimelineCard extends StatelessWidget {
     }
   }
 
-  String _formatCountdown(DateTime target, String timezoneId, bool isArabic) {
-    final nowLocal = TimezoneService.nowInLocation(timezoneId);
-    final diff = target.difference(nowLocal);
-    if (diff.isNegative) return isArabic ? 'الآن' : 'Now';
-
-    final hours = diff.inHours;
-    final minutes = diff.inMinutes % 60;
-    if (hours > 0) {
-      return isArabic ? 'خلال $hours س $minutes د' : 'In ${hours}h ${minutes}m';
-    } else {
-      return isArabic ? 'خلال $minutes د' : 'In ${minutes}m';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Unconfigured state: show prompt to configure location
     if (!schedule.isLocationConfigured) {
       return AppCard(
         onTap: onTap,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+                color: AppColors.accentSubtle(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.accentBorder(context),
+                ),
               ),
-              child: Icon(
-                Icons.location_on_outlined,
-                color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                size: 24,
+              child: Center(
+                child: Icon(
+                  Icons.location_on_rounded,
+                  color: AppColors.accent(context),
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -102,7 +92,7 @@ class PrayerTimelineCard extends StatelessWidget {
                         ? 'اضغط لاختيار مدينتك أو تفعيل GPS'
                         : 'Tap to select your city or enable GPS',
                     style: AppTypography.bodySmall(context).copyWith(
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      color: AppColors.textSecondary(context),
                       fontSize: 12,
                     ),
                   ),
@@ -112,7 +102,7 @@ class PrayerTimelineCard extends StatelessWidget {
             Icon(
               isArabic ? Icons.arrow_back_ios : Icons.arrow_forward_ios,
               size: 14,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              color: AppColors.textSecondary(context),
             ),
           ],
         ),
@@ -124,6 +114,7 @@ class PrayerTimelineCard extends StatelessWidget {
 
     final prayers = [
       (Prayer.fajr, schedule.fajr),
+      (Prayer.sunrise, schedule.sunrise),
       (Prayer.dhuhr, schedule.dhuhr),
       (Prayer.asr, schedule.asr),
       (Prayer.maghrib, schedule.maghrib),
@@ -131,113 +122,224 @@ class PrayerTimelineCard extends StatelessWidget {
     ];
 
     final nextName = _formatPrayerName(schedule.nextPrayer, l10n, isArabic);
-    final countdown = _formatCountdown(schedule.timeForNextPrayer, schedule.timezoneId, isArabic);
     final nowLocal = TimezoneService.nowInLocation(schedule.timezoneId);
+    final nextTime = schedule.timeForNextPrayer;
+    final diff = nextTime.difference(nowLocal);
+    final hours = diff.inHours.clamp(0, 99);
+    final minutes = (diff.inMinutes % 60).clamp(0, 59);
+    final countdownFormatted = diff.isNegative
+        ? (isArabic ? 'الآن' : 'Now')
+        : '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
 
-    return AppCard(
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
-      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: "Prayer Times" + Next prayer countdown badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l10n.navPrayer,
-                style: AppTypography.cardTitle(context),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF1D2D4A),
+              Color(0xFF263D69),
+              Color(0xFF475CF5),
+            ],
+            stops: [0.0, 0.57, 1.0],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1D2D4A).withValues(alpha: 0.22),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // Ambient subtle rings
+            Positioned(
+              left: -40,
+              top: -50,
+              child: Container(
+                width: 170,
+                height: 170,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurfaceSubtle
-                      : AppColors.lightSurfaceSubtle,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Text(
-                  '$nextName • $countdown',
-                  style: AppTypography.caption(context).copyWith(
-                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                    fontWeight: FontWeight.w600,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    width: 1.5,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // 5-point linear prayer timeline
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: prayers.map((item) {
-              final prayer = item.$1;
-              final time = item.$2;
-              final isNext = schedule.nextPrayer == prayer;
-              final isPassed = nowLocal.isAfter(time);
-
-              Color dotColor;
-              if (isNext) {
-                dotColor = isDark ? AppColors.gold : AppColors.goldMuted;
-              } else if (isPassed) {
-                dotColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-              } else {
-                dotColor = isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder;
-              }
-
-              return Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      _formatPrayerName(prayer, l10n, isArabic),
-                      style: AppTypography.caption(context).copyWith(
-                        fontWeight: isNext ? FontWeight.bold : FontWeight.normal,
-                        color: isNext
-                            ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      width: isNext ? 12 : 8,
-                      height: isNext ? 12 : 8,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                        border: isNext
-                            ? Border.all(
-                                color: isDark ? AppColors.tealPrimary : AppColors.lightBackground,
-                                width: 2,
-                              )
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      timeFormatter.format(time),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isNext ? FontWeight.w600 : FontWeight.normal,
-                        color: isNext
-                            ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                      ),
-                    ),
-                  ],
+            ),
+            Positioned(
+              left: -20,
+              top: -30,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    width: 1,
+                  ),
                 ),
-              );
-            }).toList(growable: false),
-          ),
-        ],
+              ),
+            ),
+
+            // Card Content
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Top Row: Next Prayer label + Live Countdown badge
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isArabic ? 'الصلاة القادمة' : 'Next Prayer',
+                        style: const TextStyle(
+                          color: Color(0xFFD2DCF6),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.mintAccent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          isArabic ? 'مباشر · الوقت المتبقي' : 'Live · Remaining',
+                          style: const TextStyle(
+                            color: Color(0xFF133849),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Main Row: Next prayer name & time + Remaining Countdown
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nextName,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            timeFormatter.format(nextTime),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFCFDBF2),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            isArabic ? 'المتبقي' : 'Remaining',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFFDCE6FF),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            countdownFormatted,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 6 Prayer Times Row
+                  Container(
+                    padding: const EdgeInsets.only(top: 12),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: prayers.map((item) {
+                        final prayer = item.$1;
+                        final time = item.$2;
+                        final isNext = schedule.nextPrayer == prayer;
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _formatPrayerName(prayer, l10n, isArabic),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: isNext ? FontWeight.bold : FontWeight.normal,
+                                color: isNext ? Colors.white : const Color(0xFFC8D2E6),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Container(
+                              padding: isNext
+                                  ? const EdgeInsets.symmetric(horizontal: 5, vertical: 2)
+                                  : EdgeInsets.zero,
+                              decoration: isNext
+                                  ? BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(6),
+                                    )
+                                  : null,
+                              child: Text(
+                                timeFormatter.format(time),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

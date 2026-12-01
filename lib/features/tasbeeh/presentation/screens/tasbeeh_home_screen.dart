@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,11 +37,49 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
 
   int _selectedPresetIndex = 0;
   int _count = 0;
+  Timer? _persistTimer;
+  int? _pendingPersistCount;
+  String? _pendingPersistKey;
+  int? _pendingPersistTarget;
 
   @override
   void initState() {
     super.initState();
     _loadCount();
+  }
+
+  @override
+  void dispose() {
+    _flushPendingPersist();
+    super.dispose();
+  }
+
+  void _flushPendingPersist() {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    if (_pendingPersistKey != null && _pendingPersistCount != null) {
+      try {
+        final repo = ref.read(settingsRepositoryProvider);
+        repo.setTasbeehCount(
+          _pendingPersistKey!,
+          _pendingPersistCount!,
+          targetCount: _pendingPersistTarget ?? 0,
+        );
+      } catch (_) {}
+      _pendingPersistKey = null;
+      _pendingPersistCount = null;
+      _pendingPersistTarget = null;
+    }
+  }
+
+  void _schedulePersist(int newCount) {
+    _pendingPersistKey = _currentKey;
+    _pendingPersistCount = newCount;
+    _pendingPersistTarget = _currentTarget;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 350), () {
+      _flushPendingPersist();
+    });
   }
 
   String get _currentKey => _presets[_selectedPresetIndex].$4;
@@ -62,6 +101,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
 
   void _onPresetChanged(int index) {
     if (index == _selectedPresetIndex) return;
+    _flushPendingPersist();
     setState(() {
       _selectedPresetIndex = index;
       _count = 0;
@@ -79,12 +119,7 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
     setState(() {
       _count = newCount;
     });
-    final repo = ref.read(settingsRepositoryProvider);
-    repo.setTasbeehCount(
-      _currentKey,
-      newCount,
-      targetCount: _currentTarget,
-    );
+    _schedulePersist(newCount);
   }
 
   void _confirmReset(BuildContext context) {
@@ -109,6 +144,9 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
             ),
             TextButton(
               onPressed: () {
+                _persistTimer?.cancel();
+                _pendingPersistKey = null;
+                _pendingPersistCount = null;
                 setState(() => _count = 0);
                 final repo = ref.read(settingsRepositoryProvider);
                 repo.resetTasbeehCount(_currentKey);
@@ -137,159 +175,215 @@ class _TasbeehHomeScreenState extends ConsumerState<TasbeehHomeScreen> {
         showSettings: true,
       ),
       body: SafeArea(
-        child: Padding(
-          padding: AppSpacing.screenPadding,
-          child: Column(
-            children: [
-              // Presets Choice Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(_presets.length, (index) {
-                    final preset = _presets[index];
-                    final isSelected = _selectedPresetIndex == index;
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double availableHeight =
+                constraints.maxHeight.isFinite ? constraints.maxHeight : 600.0;
+            final bool isCompact = availableHeight < 560;
+            final double circleSize = isCompact
+                ? (availableHeight * 0.36).clamp(160.0, 240.0)
+                : 240.0;
+            final double innerCircleSize = (circleSize - 30.0).clamp(130.0, 210.0);
+            final double counterFontSize = isCompact
+                ? (circleSize * 0.25).clamp(36.0, 56.0)
+                : 56.0;
 
-                    return Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.sm),
-                      child: ChoiceChip(
-                        label: Text(isArabic ? preset.$1 : preset.$2),
-                        selected: isSelected,
-                        selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
-                        labelStyle: TextStyle(
-                          color: isSelected
-                              ? Colors.white
-                              : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        onSelected: (val) {
-                          if (val) {
-                            _onPresetChanged(index);
-                          }
-                        },
-                      ),
-                    );
-                  }),
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0,
                 ),
-              ),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: Column(
+                      children: [
+                        // Presets Choice Chips
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: List.generate(_presets.length, (index) {
+                              final preset = _presets[index];
+                              final isSelected = _selectedPresetIndex == index;
 
-              const SizedBox(height: AppSpacing.lg),
-
-              // Active Dhikr Arabic & English
-              Text(
-                currentPreset.$1,
-                style: AppTypography.quranVerse(context, fontSize: 28),
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.rtl,
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                '${isArabic ? currentPreset.$1 : currentPreset.$2} • ${isArabic ? 'الهدف: $target' : 'Target: $target'}',
-                style: AppTypography.caption(context).copyWith(
-                  color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
-              const Spacer(),
-
-              // Circular Counter Tap Target
-              Center(
-                child: AccessibleTapTarget(
-                  semanticLabel: isArabic ? 'عد الذكر' : 'Count dhikr',
-                  semanticHint: isArabic ? 'اضغط لزيادة العداد' : 'Tap to increment tasbeeh count',
-                  onTap: _increment,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Circular Progress Track
-                      SizedBox(
-                        width: 240,
-                        height: 240,
-                        child: CircularProgressIndicator(
-                          value: progress == 0.0 && _count > 0 ? 1.0 : progress,
-                          strokeWidth: 8,
-                          backgroundColor: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            isDark ? AppColors.gold : AppColors.tealPrimary,
+                              return Padding(
+                                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                                child: ChoiceChip(
+                                  label: Text(isArabic ? preset.$1 : preset.$2),
+                                  selected: isSelected,
+                                  selectedColor: isDark ? AppColors.gold : AppColors.tealPrimary,
+                                  labelStyle: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                  onSelected: (val) {
+                                    if (val) {
+                                      _onPresetChanged(index);
+                                    }
+                                  },
+                                ),
+                              );
+                            }),
                           ),
                         ),
-                      ),
 
-                      // Inner Counter Circle
-                      Container(
-                        width: 210,
-                        height: 210,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                          border: Border.all(
-                            color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                        SizedBox(height: isCompact ? AppSpacing.md : AppSpacing.lg),
+
+                        // Active Dhikr Arabic & English
+                        Text(
+                          currentPreset.$1,
+                          style: AppTypography.quranVerse(
+                            context,
+                            fontSize: isCompact ? 22 : 28,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '$_count',
-                              style: TextStyle(
-                                fontSize: 56,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '${isArabic ? currentPreset.$1 : currentPreset.$2} • ${isArabic ? 'الهدف: $target' : 'Target: $target'}',
+                          style: AppTypography.caption(context).copyWith(
+                            color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+
+                        // Central Counter Touch Area
+                        // Allows generous, unhurried, distraction-free tapping across the
+                        // spacious central zone, honoring the "Tap anywhere" instruction.
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _increment,
+                            child: Semantics(
+                              button: true,
+                              label: isArabic ? 'عد الذكر' : 'Count dhikr',
+                              hint: isArabic ? 'اضغط لزيادة العداد' : 'Tap to increment tasbeeh count',
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    shape: const CircleBorder(),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkResponse(
+                                      onTap: _increment,
+                                      containedInkWell: true,
+                                      highlightShape: BoxShape.circle,
+                                      splashColor: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.15),
+                                      highlightColor: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.08),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          // Circular Progress Track
+                                          SizedBox(
+                                            width: circleSize,
+                                            height: circleSize,
+                                            child: CircularProgressIndicator(
+                                              value: progress == 0.0 && _count > 0 ? 1.0 : progress,
+                                              strokeWidth: isCompact ? 6 : 8,
+                                              backgroundColor: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                                              valueColor: AlwaysStoppedAnimation<Color>(
+                                                isDark ? AppColors.gold : AppColors.tealPrimary,
+                                              ),
+                                            ),
+                                          ),
+
+                                          // Inner Counter Circle
+                                          Container(
+                                            width: innerCircleSize,
+                                            height: innerCircleSize,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                                              border: Border.all(
+                                                color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+                                                  blurRadius: 16,
+                                                  offset: const Offset(0, 4),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(AppSpacing.sm),
+                                              child: Center(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Column(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: [
+                                                      Text(
+                                                        '$_count',
+                                                        style: TextStyle(
+                                                          fontSize: counterFontSize,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        isArabic ? 'اضغط في أي مكان' : 'Tap anywhere',
+                                                        style: AppTypography.caption(context),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            Text(
-                              isArabic ? 'اضغط في أي مكان' : 'Tap anywhere',
-                              style: AppTypography.caption(context),
+                          ),
+                        ),
+
+                        // Action Bar (Reset)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AccessibleTapTarget(
+                              semanticLabel: isArabic ? 'إعادة ضبط العداد' : 'Reset counter',
+                              onTap: () => _confirmReset(context),
+                              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+                                  borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                                  border: Border.all(
+                                    color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.refresh, size: 18),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Text(isArabic ? 'تصفير' : 'Reset', style: AppTypography.titleMedium(context)),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+
+                        SizedBox(height: isCompact ? AppSpacing.sm : AppSpacing.lg),
+                      ],
+                    ),
                   ),
                 ),
               ),
-
-              const Spacer(),
-
-              // Action Bar (Reset)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AccessibleTapTarget(
-                    semanticLabel: isArabic ? 'إعادة ضبط العداد' : 'Reset counter',
-                    onTap: () => _confirmReset(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.refresh, size: 18),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(isArabic ? 'تصفير' : 'Reset', style: AppTypography.titleMedium(context)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

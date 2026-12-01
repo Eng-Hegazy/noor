@@ -115,9 +115,22 @@ class SettingsRepository {
   }
 
   /// Gets the persisted counter for a given Tasbeeh preset.
+  /// For daily adhkar (keys prefixed with 'adhkar_'), automatically resets
+  /// if the counter was recorded on a previous calendar day.
   Future<int> getTasbeehCount(String label) async {
     final existing = await (_db.select(_db.tasbeehCounters)..where((t) => t.label.equals(label))).getSingleOrNull();
-    return existing?.count ?? 0;
+    if (existing == null) return 0;
+
+    if (label.startsWith('adhkar_')) {
+      final now = DateTime.now();
+      final reset = existing.lastResetAt;
+      final isDifferentDay = reset.year != now.year || reset.month != now.month || reset.day != now.day;
+      if (isDifferentDay) {
+        await resetTasbeehCount(label);
+        return 0;
+      }
+    }
+    return existing.count;
   }
 
   /// Persists the active count for a Tasbeeh preset.
@@ -125,7 +138,10 @@ class SettingsRepository {
     final existing = await (_db.select(_db.tasbeehCounters)..where((t) => t.label.equals(label))).getSingleOrNull();
     if (existing != null) {
       await (_db.update(_db.tasbeehCounters)..where((t) => t.id.equals(existing.id))).write(
-        TasbeehCountersCompanion(count: Value(count)),
+        TasbeehCountersCompanion(
+          count: Value(count),
+          lastResetAt: Value(DateTime.now()),
+        ),
       );
     } else {
       await _db.into(_db.tasbeehCounters).insert(
@@ -133,6 +149,7 @@ class SettingsRepository {
               label: label,
               count: Value(count),
               targetCount: Value(targetCount),
+              lastResetAt: Value(DateTime.now()),
             ),
           );
     }

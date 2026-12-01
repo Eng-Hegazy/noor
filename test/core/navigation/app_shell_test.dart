@@ -38,12 +38,12 @@ void main() {
       // Content rendered
       expect(find.text('Shell Content'), findsOneWidget);
 
-      // Exactly 4 destinations: Home, Qur'an, Prayer & Qibla, Remembrance
+      // Exactly 4 destinations: Today, Qur'an, Worship, Library
       expect(find.byType(NavigationDestination), findsNWidgets(4));
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(find.text("Qur'an"), findsOneWidget);
-      expect(find.text('Prayer & Qibla'), findsOneWidget);
-      expect(find.text('Remembrance'), findsOneWidget);
+      expect(find.text('Worship'), findsOneWidget);
+      expect(find.text('Library'), findsOneWidget);
 
       // Strictly NO 5th "More" or "Tools" tab
       expect(find.text('More'), findsNothing);

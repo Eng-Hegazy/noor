@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -9,6 +11,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../data/content_providers/audio_provider.dart';
 import '../../../../data/database/drift/noor_database.dart' as db;
 import '../../../../services/audio/audio_providers.dart';
+import '../../../../services/audio/default_audio_provider.dart';
 import '../../application/quran_audio_controller.dart';
 
 class RecitersDownloadsScreen extends ConsumerStatefulWidget {
@@ -27,6 +30,7 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
   double _downloadProgress = 0.0;
   String? _downloadStatusText;
   bool _isLoading = true;
+  bool _isLicensingGated = false;
   String _searchQuery = '';
 
   @override
@@ -43,27 +47,37 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
       final audioState = ref.read(quranAudioControllerProvider);
 
       final reciters = await audioProv.getAvailableReciters();
+      final isGated = reciters.isEmpty;
       final surahs = await repo.getAllSurahs();
 
       final storageMap = <String, int>{};
-      for (final r in reciters) {
-        storageMap[r.id] = await audioProv.getDownloadedBytes(reciterId: r.id);
-      }
+      await Future.wait(
+        reciters.map((r) async {
+          final bytes = await audioProv.getDownloadedBytes(reciterId: r.id);
+          storageMap[r.id] = bytes;
+        }),
+      );
 
       final downloadedMap = <int, bool>{};
-      for (final s in surahs) {
-        // A surah is considered downloaded if its first ayah is downloaded
-        final isDown = await audioProv.isAyahDownloaded(
-          reciterId: audioState.reciterId,
-          surahNumber: s.number,
-          ayahNumber: 1,
-        );
-        downloadedMap[s.number] = isDown;
-      }
+      await Future.wait(
+        surahs.map((s) async {
+          final isDown = await audioProv.isDownloaded(
+                reciterId: audioState.reciterId,
+                surahNumber: s.number,
+              ) ||
+              await audioProv.isAyahDownloaded(
+                reciterId: audioState.reciterId,
+                surahNumber: s.number,
+                ayahNumber: 1,
+              );
+          downloadedMap[s.number] = isDown;
+        }),
+      );
 
       if (mounted) {
         setState(() {
           _reciters = reciters;
+          _isLicensingGated = isGated;
           _surahs = surahs;
           _reciterStorageBytes = storageMap;
           _downloadedSurahs = downloadedMap;
@@ -73,6 +87,141 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _showReciterLicensingDialog(Reciter reciter) async {
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.lock_clock_outlined, size: 36, color: AppColors.gold),
+        title: Text(
+          isArabic ? 'تنبيه حول القارئ' : 'Reciter Information',
+          textAlign: TextAlign.center,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isArabic && reciter.nameArabic.isNotEmpty ? reciter.nameArabic : reciter.name,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              reciter.sourceName,
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isArabic
+                  ? 'تسجيلات هذا القارئ غير مفعلة للتنزيل حالياً، يمكنك اختيار أحد القراء المعتمدين في القائمة الرئيسية.'
+                  : 'Recordings for this reciter cannot be streamed or downloaded pending documented redistribution agreements. NOOR does not serve unverified audio.',
+              style: const TextStyle(fontSize: 14, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.push('/provenance');
+            },
+            child: Text(isArabic ? 'سجل المصادر' : 'View Provenance'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(isArabic ? 'حسناً' : 'Understood'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showDownloadUnavailableDialog(db.Surah surah) async {
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.policy_outlined, size: 36, color: AppColors.gold),
+        title: Text(
+          isArabic ? 'تنزيل السور غير متاح حالياً' : 'Download Currently Unavailable',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          isArabic
+              ? 'تنزيل سورة ${surah.nameArabic} غير متوفر دون اتصال حالياً، ولكن يمكنك الاستماع إليها مباشرة عبر البث المباشر أثناء القراءة.'
+              : 'Downloading Surah ${surah.nameTransliteration} is temporarily withheld pending written redistribution agreements, adhering to NOOR\'s ethical provenance policy.',
+          style: const TextStyle(fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.push('/provenance');
+            },
+            child: Text(isArabic ? 'سجل التراخيص' : 'View Provenance'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(isArabic ? 'حسناً' : 'Understood'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSurahNotInCollectionDialog(db.Surah surah, Reciter reciter) async {
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.info_outline, size: 36, color: AppColors.tealPrimary),
+        title: Text(
+          isArabic ? 'السورة غير متوفرة في المجموعة' : 'Surah Not in Collection',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          isArabic
+              ? 'سورة ${surah.nameArabic} غير متوفرة ضمن التسجيلات الموثقة للقارئ (${reciter.nameArabic.isNotEmpty ? reciter.nameArabic : reciter.name}). يقتصر هذا الأرشيف على ${reciter.availableSurahs?.length ?? 0} سورة موثقة برخصة CC BY-SA 4.0. لا تتوفر تلاوات لباقي السور حالياً التزاماً بسياسة حماية الحقوق الفكرية.'
+              : 'Surah ${surah.nameTransliteration} is not included in the verified partial collection of ${reciter.name} (${reciter.availableSurahs?.length ?? 0} Surahs available under CC BY-SA 4.0). Remaining surahs are currently unavailable to uphold intellectual property integrity.',
+          style: const TextStyle(fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(isArabic ? 'حسناً' : 'OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showStreamingOnlyDialog(Reciter reciter) async {
+    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
+    final reciterTitle = reciter.nameArabic.isNotEmpty ? reciter.nameArabic : reciter.name;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.wifi, size: 36, color: Colors.blue),
+        title: Text(
+          isArabic ? 'بث مباشر آية بآية (Quran Foundation)' : 'Online Streaming (Quran Foundation)',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          isArabic
+              ? 'تلاوات القارئ ($reciterTitle) متوفرة للبث المباشر عبر الإنترنت آية بآية من خلال واجهة Quran Foundation API.\n\nامتثالاً لشروط الاستخدام (Developer Terms) وسياسة التخزين المؤقت المحددة بـ 7 أيام كحد أقصى، لا يدعم التطبيق التنزيل الدائم على الذاكرة المحلية، مما يوفر مساحة جهازك ويضمن الاستماع مباشرة.'
+              : 'Recitations by ${reciter.name} are provided via the Quran Foundation Content API for online streaming ayah by ayah.\n\nIn compliance with Quran Foundation Developer Terms (caching limited to 7 days), permanent offline file storage is disabled.',
+          style: const TextStyle(fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(isArabic ? 'حسناً' : 'OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatBytes(int bytes) {
@@ -86,6 +235,10 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
 
   Future<void> _downloadSurah(db.Surah surah) async {
     if (_downloadingSurahNumber != null) return;
+    if (_isLicensingGated) {
+      await _showDownloadUnavailableDialog(surah);
+      return;
+    }
     final audioProv = ref.read(audioProvider);
     final audioState = ref.read(quranAudioControllerProvider);
     final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
@@ -99,23 +252,54 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
     });
 
     try {
-      final totalAyahs = surah.ayahCount;
-      for (int a = 1; a <= totalAyahs; a++) {
-        if (!mounted || _downloadingSurahNumber != surah.number) break;
+      final activeReciter = _reciters.firstWhere(
+        (r) => r.id == audioState.reciterId,
+        orElse: () => DefaultAudioProvider.anasAdamReciter,
+      );
 
-        await audioProv.downloadAyahAudio(
+      if (activeReciter.isStreamingOnly) {
+        setState(() {
+          _downloadingSurahNumber = null;
+          _downloadStatusText = null;
+        });
+        await _showStreamingOnlyDialog(activeReciter);
+        return;
+      }
+
+      if (!activeReciter.supportsAyahPlayback) {
+        await audioProv.downloadSurahAudio(
           reciterId: audioState.reciterId,
           surahNumber: surah.number,
-          ayahNumber: a,
+          onProgress: (p) {
+            if (mounted && _downloadingSurahNumber == surah.number) {
+              setState(() {
+                _downloadProgress = p;
+                _downloadStatusText = isArabic
+                    ? 'جاري تنزيل سورة ${surah.nameArabic} (${(p * 100).toStringAsFixed(0)}%)...'
+                    : 'Downloading Surah ${surah.nameTransliteration} (${(p * 100).toStringAsFixed(0)}%)...';
+              });
+            }
+          },
         );
+      } else {
+        final totalAyahs = surah.ayahCount;
+        for (int a = 1; a <= totalAyahs; a++) {
+          if (!mounted || _downloadingSurahNumber != surah.number) break;
 
-        if (mounted) {
-          setState(() {
-            _downloadProgress = a / totalAyahs;
-            _downloadStatusText = isArabic
-                ? 'جاري تنزيل الآية $a من $totalAyahs...'
-                : 'Downloading Ayah $a of $totalAyahs...';
-          });
+          await audioProv.downloadAyahAudio(
+            reciterId: audioState.reciterId,
+            surahNumber: surah.number,
+            ayahNumber: a,
+          );
+
+          if (mounted) {
+            setState(() {
+              _downloadProgress = a / totalAyahs;
+              _downloadStatusText = isArabic
+                  ? 'جاري تنزيل الآية $a من $totalAyahs...'
+                  : 'Downloading Ayah $a of $totalAyahs...';
+            });
+          }
         }
       }
 
@@ -149,16 +333,20 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
           _downloadStatusText = null;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isArabic
-                  ? 'تعذر استكمال التنزيل. يرجى التحقق من اتصال الإنترنت.'
-                  : 'Download failed. Please check internet connection.',
+        if (e is AudioLicensingException) {
+          await _showDownloadUnavailableDialog(surah);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isArabic
+                    ? 'تعذر استكمال التنزيل. يرجى التحقق من اتصال الإنترنت.'
+                    : 'Download failed. Please check internet connection.',
+              ),
+              backgroundColor: AppColors.error,
             ),
-            backgroundColor: AppColors.error,
-          ),
-        );
+          );
+        }
       }
     }
   }
@@ -193,6 +381,13 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
 
     if (confirm != true) return;
 
+    // Delete whole-surah audio file (used by whole-surah reciters like Aaqib Azeez)
+    await audioProv.deleteDownloadedAudio(
+      reciterId: audioState.reciterId,
+      surahNumber: surah.number,
+    );
+
+    // Delete any individual ayah audio files (used by ayah-level reciters)
     for (int a = 1; a <= surah.ayahCount; a++) {
       await audioProv.deleteDownloadedAyah(
         reciterId: audioState.reciterId,
@@ -278,44 +473,97 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
           : ListView(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               children: [
-                // 1. Offline Guarantee Info Banner
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                    border: Border.all(
-                      color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.offline_pin,
-                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          isArabic
-                              ? 'التطبيق يدعم الاستماع بدون إنترنت. السور التي تقوم بتنزيلها تعمل دائماً في وضع الطيران وبدون شبكة.'
-                              : 'NOOR supports offline listening. Downloaded surahs work in airplane mode without internet.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                // 1. Info Banner
+                _isLicensingGated
+                    ? Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: Colors.amber.withValues(alpha: 0.4),
                           ),
                         ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.policy_outlined, color: Colors.amber, size: 24),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    isArabic ? 'التلاوات الصوتية والتنزيل' : 'Audio Recitations & Downloads',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isArabic
+                                  ? 'جاري تحميل التلاوات الصوتية والتأكد من توفر الملفات.'
+                                  : 'Audio streaming and downloads are currently withheld pending written redistribution agreements and legal copyright verification, in adherence to NOOR\'s ethical provenance policy.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.4,
+                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: isArabic ? Alignment.centerLeft : Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () => context.push('/provenance'),
+                                icon: const Icon(Icons.verified_outlined, size: 16),
+                                label: Text(
+                                  isArabic ? 'عرض سجل المصادر والتراخيص' : 'View Provenance Register',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.offline_pin,
+                              color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                              size: 28,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                isArabic
+                                    ? 'التطبيق يدعم الاستماع بدون إنترنت. السور التي تقوم بتنزيلها تعمل دائماً في وضع الطيران وبدون شبكة.'
+                                    : 'NOOR supports offline listening. Downloaded surahs work in airplane mode without internet.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 18),
 
                 // 2. Verified Reciters Section
                 Text(
-                  isArabic ? 'قائمة القرّاء المعتمدين' : 'Verified Reciters',
+                  _isLicensingGated
+                      ? (isArabic ? 'قائمة القرّاء المعتمدين' : 'Verified Reciters')
+                      : (isArabic ? 'قائمة القرّاء المعتمدين' : 'Verified Reciters'),
                   style: AppTypography.cardTitle(context).copyWith(
                     color: isDark ? AppColors.gold : AppColors.tealPrimary,
                   ),
@@ -323,7 +571,7 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                 const SizedBox(height: 8),
 
                 ..._reciters.map((reciter) {
-                  final isSelected = audioState.reciterId == reciter.id;
+                  final isSelected = !_isLicensingGated && audioState.reciterId == reciter.id;
                   final storageBytes = _reciterStorageBytes[reciter.id] ?? 0;
                   final storageText = _formatBytes(storageBytes);
 
@@ -333,9 +581,11 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                       color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                       border: Border.all(
-                        color: isSelected
-                            ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                            : (isDark ? AppColors.darkDivider : AppColors.lightDivider),
+                        color: _isLicensingGated
+                            ? Colors.amber.withValues(alpha: 0.3)
+                            : (isSelected
+                                ? (isDark ? AppColors.gold : AppColors.tealPrimary)
+                                : (isDark ? AppColors.darkDivider : AppColors.lightDivider)),
                         width: isSelected ? 2.0 : 1.0,
                       ),
                     ),
@@ -348,6 +598,10 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                             children: [
                               InkWell(
                                 onTap: () async {
+                                  if (_isLicensingGated) {
+                                    await _showReciterLicensingDialog(reciter);
+                                    return;
+                                  }
                                   audioCtrl.setReciter(
                                     reciter.id,
                                     reciter.name,
@@ -359,12 +613,16 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                                 child: Padding(
                                   padding: const EdgeInsets.all(8.0),
                                   child: Icon(
-                                    isSelected
-                                        ? Icons.radio_button_checked
-                                        : Icons.radio_button_unchecked,
-                                    color: isSelected
-                                        ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                                        : (isDark ? Colors.white38 : Colors.black38),
+                                    _isLicensingGated
+                                        ? Icons.lock_clock_outlined
+                                        : (isSelected
+                                            ? Icons.radio_button_checked
+                                            : Icons.radio_button_unchecked),
+                                    color: _isLicensingGated
+                                        ? Colors.amber
+                                        : (isSelected
+                                            ? (isDark ? AppColors.gold : AppColors.tealPrimary)
+                                            : (isDark ? Colors.white38 : Colors.black38)),
                                     size: 22,
                                   ),
                                 ),
@@ -372,6 +630,10 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                               Expanded(
                                 child: InkWell(
                                   onTap: () async {
+                                    if (_isLicensingGated) {
+                                      await _showReciterLicensingDialog(reciter);
+                                      return;
+                                    }
                                     audioCtrl.setReciter(
                                       reciter.id,
                                       reciter.name,
@@ -401,11 +663,125 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                                               : AppColors.lightTextSecondary,
                                         ),
                                       ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          if (reciter.availableSurahs != null || reciter.isPartialCollection)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.teal.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
+                                              ),
+                                              child: Text(
+                                                isArabic
+                                                    ? (reciter.isPartialCollection ? 'مجموعة جزئية (${reciter.availableSurahs?.length ?? 0} سورة)' : 'المصحف المرتل كاملاً (114 سورة)')
+                                                    : (reciter.isPartialCollection ? 'Partial (${reciter.availableSurahs?.length ?? 0} Surahs)' : 'Complete Quran (114 Surahs)'),
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.teal,
+                                                ),
+                                              ),
+                                            ),
+                                          if (reciter.supportsAyahPlayback)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.green.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.check_circle_outline, size: 10, color: Colors.green),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    isArabic ? 'تلاوة آية بآية وترديد تعليمي' : 'Ayah-by-Ayah & Repetition',
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: Colors.green,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (reciter.isStreamingOnly)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.blue.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.wifi, size: 10, color: Colors.blue),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    isArabic ? 'بث مباشر عالي الجودة' : 'High Quality Audio',
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: Colors.blue,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          else if (reciter.supportsFullSurahPlayback)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.amber.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.album_outlined, size: 10, color: Colors.amber),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    isArabic ? 'تلاوة سور كاملة متصلة' : 'Full Surah Continuous',
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: Colors.amber,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ],
                                   ),
                                 ),
                               ),
-                              if (isSelected)
+                              if (_isLicensingGated)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.amber.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    isArabic ? 'غير متاح' : 'Unavailable',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.amber,
+                                    ),
+                                  ),
+                                )
+                              else if (isSelected)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
@@ -566,10 +942,19 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                       s.nameTransliteration.toLowerCase().contains(_searchQuery) ||
                       s.number.toString() == _searchQuery;
                 }).map((surah) {
+                  final activeReciter = _reciters.firstWhere(
+                    (r) => r.id == audioState.reciterId,
+                    orElse: () => DefaultAudioProvider.anasAdamReciter,
+                  );
+                  final isSurahAvailable = activeReciter.availableSurahs == null ||
+                      activeReciter.availableSurahs!.contains(surah.number);
                   final isDownloaded = _downloadedSurahs[surah.number] ?? false;
                   final isCurrentlyDownloading = _downloadingSurahNumber == surah.number;
                   // Approx size: ~100 KB per ayah at 128 kbps
                   final estMb = (surah.ayahCount * 0.1).clamp(0.5, 99.0);
+                  final surahLicense = isSurahAvailable
+                      ? activeReciter.getSurahLicense(surah.number)
+                      : (isArabic ? 'غير متوفرة في المجموعة' : 'Not in collection');
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 6),
@@ -620,6 +1005,44 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                                 ),
                               ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: (!isSurahAvailable
+                                              ? Colors.grey
+                                              : (surahLicense.contains('CC0')
+                                                  ? Colors.teal
+                                                  : Colors.amber))
+                                          .withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: (!isSurahAvailable
+                                                ? Colors.grey
+                                                : (surahLicense.contains('CC0')
+                                                    ? Colors.teal
+                                                    : Colors.amber))
+                                            .withValues(alpha: 0.45),
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      surahLicense.contains('CC0') ? 'CC0' : (surahLicense.contains('CC BY') ? 'CC BY-SA' : (isArabic ? 'مرخص معتمد' : 'Verified')),
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: !isSurahAvailable
+                                            ? (isDark ? Colors.grey[400] : Colors.grey[700])
+                                            : (surahLicense.contains('CC0')
+                                                ? (isDark ? Colors.tealAccent : Colors.teal[800])
+                                                : (isDark ? Colors.amberAccent : Colors.amber[900])),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -658,14 +1081,50 @@ class _RecitersDownloadsScreenState extends ConsumerState<RecitersDownloadsScree
                               ),
                             ],
                           ),
+                        ] else if (!isSurahAvailable) ...[
+                          FilledButton.tonalIcon(
+                            onPressed: () => _showSurahNotInCollectionDialog(surah, activeReciter),
+                            icon: const Icon(
+                              Icons.block,
+                              size: 16,
+                            ),
+                            label: Text(
+                              isArabic ? 'غير متوفرة' : 'Unavailable',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            ),
+                          ),
+                        ] else if (activeReciter.isStreamingOnly) ...[
+                          FilledButton.tonalIcon(
+                            onPressed: () => _showStreamingOnlyDialog(activeReciter),
+                            icon: const Icon(Icons.wifi, size: 16, color: Colors.blue),
+                            label: Text(
+                              isArabic ? 'بث مباشر' : 'Streaming',
+                              style: const TextStyle(fontSize: 12, color: Colors.blue),
+                            ),
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            ),
+                          ),
                         ] else ...[
                           FilledButton.tonalIcon(
-                            onPressed: _downloadingSurahNumber != null
-                                ? null
-                                : () => _downloadSurah(surah),
-                            icon: const Icon(Icons.download_rounded, size: 16),
+                            onPressed: _isLicensingGated
+                                ? () => _showDownloadUnavailableDialog(surah)
+                                : (_downloadingSurahNumber != null
+                                    ? null
+                                    : () => _downloadSurah(surah)),
+                            icon: Icon(
+                              _isLicensingGated ? Icons.lock_outline : Icons.download_rounded,
+                              size: 16,
+                            ),
                             label: Text(
-                              isArabic ? 'تنزيل' : 'Download',
+                              _isLicensingGated
+                                  ? (isArabic ? 'غير متاح' : 'Unavailable')
+                                  : (isArabic ? 'تنزيل' : 'Download'),
                               style: const TextStyle(fontSize: 12),
                             ),
                             style: FilledButton.styleFrom(

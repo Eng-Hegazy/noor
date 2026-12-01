@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database/drift/noor_database.dart';
 import '../../data/repositories/quran_repository.dart';
 import '../../services/prayer/prayer_time_service.dart';
+import '../../services/quran/quran_search_service.dart';
 
 /// Single provider for the app-wide local SQLite database.
 final databaseProvider = Provider<NoorDatabase>((ref) {
@@ -15,6 +16,12 @@ final databaseProvider = Provider<NoorDatabase>((ref) {
 final quranRepositoryProvider = Provider<DatabaseQuranRepository>((ref) {
   final db = ref.watch(databaseProvider);
   return DatabaseQuranRepository(db);
+});
+
+/// Service for diacritic-insensitive Arabic & English translation search.
+final quranSearchServiceProvider = Provider<QuranSearchService>((ref) {
+  final repo = ref.watch(quranRepositoryProvider);
+  return QuranSearchService(repo);
 });
 
 /// Service for calculating offline astronomical prayer times.
@@ -102,6 +109,10 @@ class LastReadNotifier extends StateNotifier<AsyncValue<LastReadInfo>> {
   }
 
   Future<void> saveLastRead({required int surahNumber, required int ayahNumber}) async {
+    final current = state.valueOrNull;
+    if (current != null && current.surahNumber == surahNumber && current.ayahNumber == ayahNumber) {
+      return;
+    }
     await _repo.saveLastRead(surahNumber: surahNumber, ayahNumber: ayahNumber);
     await load();
   }

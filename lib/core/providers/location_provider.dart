@@ -26,6 +26,24 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
       final countryAr = prefs.getString('loc_country_name_ar');
       final tz = prefs.getString('loc_timezone_id');
       final source = prefs.getString('loc_source_type');
+      final fixTimeStr = prefs.getString('loc_fix_timestamp');
+      final accuracy = prefs.getDouble('loc_accuracy_meters');
+
+      LocationSourceType resolvedSource;
+      if (source == 'gps') {
+        resolvedSource = LocationSourceType.gps;
+      } else if (source == 'cached_gps') {
+        resolvedSource = LocationSourceType.cachedGps;
+      } else {
+        resolvedSource = LocationSourceType.manual;
+      }
+
+      DateTime? fixTimestamp;
+      if (fixTimeStr != null) {
+        try {
+          fixTimestamp = DateTime.parse(fixTimeStr);
+        } catch (_) {}
+      }
 
       if (lat != null && lng != null && city != null && tz != null) {
         state = UserLocation(
@@ -36,7 +54,9 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
           countryName: country ?? '',
           countryNameArabic: countryAr ?? '',
           timezoneId: tz,
-          sourceType: source == 'gps' ? LocationSourceType.gps : LocationSourceType.manual,
+          sourceType: resolvedSource,
+          fixTimestamp: fixTimestamp,
+          accuracyMeters: accuracy,
         );
       }
     } catch (_) {}
@@ -54,6 +74,8 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
         await prefs.remove('loc_country_name_ar');
         await prefs.remove('loc_timezone_id');
         await prefs.remove('loc_source_type');
+        await prefs.remove('loc_fix_timestamp');
+        await prefs.remove('loc_accuracy_meters');
         return;
       }
       if (location.latitude != null) {
@@ -67,14 +89,40 @@ class UserLocationNotifier extends StateNotifier<UserLocation> {
       await prefs.setString('loc_country_name', location.countryName);
       await prefs.setString('loc_country_name_ar', location.countryNameArabic);
       await prefs.setString('loc_timezone_id', location.timezoneId);
-      await prefs.setString(
-        'loc_source_type',
-        location.sourceType == LocationSourceType.gps ? 'gps' : 'manual',
-      );
+
+      final String sourceKey;
+      switch (location.sourceType) {
+        case LocationSourceType.gps:
+          sourceKey = 'gps';
+          break;
+        case LocationSourceType.cachedGps:
+          sourceKey = 'cached_gps';
+          break;
+        case LocationSourceType.manual:
+        case LocationSourceType.unconfigured:
+          sourceKey = 'manual';
+          break;
+      }
+      await prefs.setString('loc_source_type', sourceKey);
+
+      if (location.fixTimestamp != null) {
+        await prefs.setString(
+          'loc_fix_timestamp',
+          location.fixTimestamp!.toIso8601String(),
+        );
+      } else {
+        await prefs.remove('loc_fix_timestamp');
+      }
+
+      if (location.accuracyMeters != null) {
+        await prefs.setDouble('loc_accuracy_meters', location.accuracyMeters!);
+      } else {
+        await prefs.remove('loc_accuracy_meters');
+      }
     } catch (_) {}
   }
 
-  /// Attempts to fetch live device GPS coordinates.
+  /// Attempts to fetch live device GPS coordinates or validated cached fix.
   /// Returns a [GpsResult] with clear diagnostic failure status if unsuccessful.
   Future<GpsResult> detectGpsLocation() async {
     final result = await _service.fetchCurrentGpsLocation();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NOOR Launch & Theme Colors: Deep Navy matching Animated Splash (#0F1E36) -->
+    <color name="launch_bg">#0F1E36</color>
+    <color name="normal_bg">#0F1E36</color>
+    <color name="noor_primary">#0E4749</color>
+    <color name="noor_gold">#C9A24B</color>
+    <color name="noor_obsidian">#0F1615</color>
+    <color name="noor_chalk">#EDEDED</color>
+    <color name="noor_ivory">#FAF8F4</color>
+    <color name="noor_charcoal">#1B2423</color>
+</resources>

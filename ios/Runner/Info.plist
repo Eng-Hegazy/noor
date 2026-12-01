@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>NOOR</string>
+	<string>نور الرحمن - noor</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NOOR uses your location to calculate accurate local prayer times and Qibla direction on your device.</string>
 	<key>CFBundleExecutable</key>

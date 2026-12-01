@@ -25,16 +25,21 @@ class KhatmahCard extends ConsumerWidget {
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: (isDark ? AppColors.gold : AppColors.tealPrimary)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                color: AppColors.accentSubtle(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.accentBorder(context),
+                ),
               ),
-              child: Icon(
-                Icons.menu_book_rounded,
-                color: isDark ? AppColors.gold : AppColors.tealPrimary,
-                size: 24,
+              child: Center(
+                child: Icon(
+                  Icons.menu_book_rounded,
+                  color: AppColors.accent(context),
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -59,10 +64,14 @@ class KhatmahCard extends ConsumerWidget {
             ElevatedButton(
               onPressed: () => _showStartKhatmahDialog(context, ref),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? AppColors.gold : AppColors.tealPrimary,
-                foregroundColor: isDark ? Colors.black : Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                minimumSize: Size.zero,
+                backgroundColor: AppColors.accent(context),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                elevation: 0,
+                minimumSize: const Size(0, 36),
               ),
               child: Text(
                 isArabic ? 'بدء ختمة' : 'Start',

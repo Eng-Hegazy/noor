@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -31,10 +32,14 @@ class DailyWorshipCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.checklist_rounded,
@@ -50,17 +55,93 @@ class DailyWorshipCard extends ConsumerWidget {
                   ),
                 ],
               ),
-              TextButton.icon(
-                onPressed: () => _showStatsSheet(context, ref),
-                icon: const Icon(Icons.insights_rounded, size: 16),
-                label: Text(
-                  isArabic ? 'الإحصائيات' : 'Stats',
-                  style: const TextStyle(fontSize: 12),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => notifier.toggleExcusedMode(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      record.isExcused ? Icons.spa : Icons.spa_outlined,
+                      size: 15,
+                      color: record.isExcused
+                          ? AppColors.accent(context)
+                          : AppColors.textSecondary(context),
+                    ),
+                    label: Text(
+                      isArabic ? 'إيقاف مؤقت' : 'Pause Tracking',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: record.isExcused
+                            ? AppColors.accent(context)
+                            : AppColors.textSecondary(context),
+                        fontWeight: record.isExcused ? FontWeight.bold : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    onPressed: () => _showStatsSheet(context, ref),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(Icons.insights_rounded, size: 15, color: AppColors.accent(context)),
+                    label: Text(
+                      isArabic ? 'الإحصائيات' : 'Stats',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.accent(context),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
           const SizedBox(height: 10),
+
+          if (record.isExcused) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                border: Border.all(
+                  color: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.spa,
+                    size: 16,
+                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isArabic
+                          ? 'تم إيقاف متابعة الصلاة مؤقتاً في السجل اليومي (مفكرة شخصية)'
+                          : 'Daily prayer habit tracking temporarily paused in notebook',
+                      style: AppTypography.caption(context).copyWith(
+                        fontSize: 11,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // 5 Prayers Checklist Row
           Row(
@@ -72,42 +153,46 @@ class DailyWorshipCard extends ConsumerWidget {
 
               return InkWell(
                 onTap: () => notifier.togglePrayer(key),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   child: Column(
                     children: [
-                      Container(
-                        width: 38,
-                        height: 38,
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
                           color: completed
-                              ? (isDark ? AppColors.gold : AppColors.tealPrimary)
+                              ? AppColors.accent(context)
                               : (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle),
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: completed
-                                ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                                : (isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder),
+                                ? AppColors.accent(context)
+                                : AppColors.cardBorder(context),
+                            width: 1.5,
                           ),
                         ),
-                        child: Icon(
-                          completed ? Icons.check_rounded : Icons.circle_outlined,
-                          size: 20,
-                          color: completed
-                              ? (isDark ? Colors.black : Colors.white)
-                              : (isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary),
+                        child: Center(
+                          child: Icon(
+                            completed ? Icons.check_rounded : Icons.add_rounded,
+                            size: 20,
+                            color: completed
+                                ? Colors.white
+                                : AppColors.textSecondary(context),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
                         name,
-                        style: AppTypography.caption(context).copyWith(
-                          fontSize: 11,
-                          fontWeight: completed ? FontWeight.bold : FontWeight.normal,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: completed ? FontWeight.bold : FontWeight.w500,
                           color: completed
-                              ? (isDark ? AppColors.gold : AppColors.tealPrimary)
-                              : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                              ? AppColors.accent(context)
+                              : AppColors.textPrimary(context),
                         ),
                       ),
                     ],
@@ -121,35 +206,86 @@ class DailyWorshipCard extends ConsumerWidget {
           const Divider(),
 
           // Adhkar chips
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Text(
                 isArabic ? 'الأذكار:' : 'Adhkar:',
                 style: AppTypography.caption(context).copyWith(
                   fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary(context),
                 ),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: Text(
                   isArabic ? 'أذكار الصباح' : 'Morning Adhkar',
-                  style: const TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: record.morningAdhkar
+                        ? (isDark ? Colors.black : Colors.white)
+                        : AppColors.textPrimary(context),
+                  ),
                 ),
                 selected: record.morningAdhkar,
                 onSelected: (_) => notifier.toggleAdhkar('morning'),
-                selectedColor: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.25),
+                selectedColor: isDark ? AppColors.gold : AppColors.indigoPrimary,
+                checkmarkColor: isDark ? Colors.black : Colors.white,
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: Text(
                   isArabic ? 'أذكار المساء' : 'Evening Adhkar',
-                  style: const TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: record.eveningAdhkar
+                        ? (isDark ? Colors.black : Colors.white)
+                        : AppColors.textPrimary(context),
+                  ),
                 ),
                 selected: record.eveningAdhkar,
                 onSelected: (_) => notifier.toggleAdhkar('evening'),
-                selectedColor: (isDark ? AppColors.gold : AppColors.tealPrimary).withValues(alpha: 0.25),
+                selectedColor: isDark ? AppColors.gold : AppColors.indigoPrimary,
+                checkmarkColor: isDark ? Colors.black : Colors.white,
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => context.push('/good-deeds'),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.volunteer_activism_outlined,
+                    size: 16,
+                    color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isArabic ? 'المبرات والأعمال الصالحة اليومية' : 'Daily Good Deeds & Personal Habits',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.gold : AppColors.tealPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -248,7 +384,7 @@ class DailyWorshipCard extends ConsumerWidget {
                             children: [
                               Text(isArabic ? 'نسبة إتمام الصلوات:' : 'Prayer Completion:'),
                               Text(
-                                '$weeklyRatePercent% (${weekly.totalPrayersCompleted}/35)',
+                                '$weeklyRatePercent% (${weekly.totalPrayersCompleted}/${weekly.maxPrayersPossible})',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: isDark ? AppColors.gold : AppColors.tealPrimary,
@@ -256,6 +392,18 @@ class DailyWorshipCard extends ConsumerWidget {
                               ),
                             ],
                           ),
+                          if (weekly.excusedDaysCount > 0) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              isArabic
+                                  ? '🌸 ${weekly.excusedDaysCount} يوم تم إيقاف المتابعة فيها (مستبعدة من حساب النسبة)'
+                                  : '🌸 ${weekly.excusedDaysCount} day(s) tracking paused (excluded from rate calculation)',
+                              style: AppTypography.caption(context).copyWith(
+                                fontSize: 11,
+                                color: isDark ? AppColors.gold : AppColors.goldMuted,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(4),
@@ -329,8 +477,8 @@ class DailyWorshipCard extends ConsumerWidget {
                     const SizedBox(height: 16),
                     Text(
                       isArabic
-                          ? '🔒 جميع بيانات العبادة مخزنة محلياً على هاتفك فقط لحفظ الخصوصية التامة.'
-                          : '🔒 All worship tracking data is stored 100% locally on your device for absolute privacy.',
+                          ? 'تنبيه: سجل المتابعة هو أداة شخصية للتنظيم الذاتي والمحاسبة، ولا يمثل حكماً فقهياً أو تقييماً لصحة الصلاة وقبولها.\n🔒 جميع بيانات العبادة مخزنة محلياً على هاتفك فقط لحفظ الخصوصية التامة.'
+                          : 'Disclaimer: This habit log is a personal self-reflection aid and does not constitute a fiqh ruling on prayer validity.\n🔒 All worship tracking data is stored 100% locally on your device for absolute privacy.',
                       style: AppTypography.caption(context).copyWith(fontSize: 10),
                       textAlign: TextAlign.center,
                     ),

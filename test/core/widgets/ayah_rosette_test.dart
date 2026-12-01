@@ -11,7 +11,7 @@ void main() {
       expect(AyahRosette.toArabicDigits(255), '٢٥٥');
     });
 
-    testWidgets('renders without throwing and displays numeral', (tester) async {
+    testWidgets('renders without throwing and displays numeral with default rosette style', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -24,6 +24,32 @@ void main() {
 
       expect(find.byType(AyahRosette), findsOneWidget);
       expect(find.text('٢٥٥'), findsOneWidget);
+      final widget = tester.widget<AyahRosette>(find.byType(AyahRosette));
+      expect(widget.style, AyahRosetteStyle.rosette);
+    });
+
+    testWidgets('renders circular medallion style cleanly with correct Arabic numeral', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: AyahRosette(
+                ayahNumber: 7,
+                style: AyahRosetteStyle.circular,
+                size: 28,
+                color: Colors.amber,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(AyahRosette), findsOneWidget);
+      expect(find.text('٧'), findsOneWidget);
+      final widget = tester.widget<AyahRosette>(find.byType(AyahRosette));
+      expect(widget.style, AyahRosetteStyle.circular);
+      expect(widget.size, 28);
+      expect(widget.color, Colors.amber);
     });
   });
 }

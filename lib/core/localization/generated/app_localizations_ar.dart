@@ -9,13 +9,22 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'نور';
+  String get appName => 'نور الرحمن - noor';
 
   @override
-  String get navHome => 'الرئيسية';
+  String get navHome => 'اليوم';
+
+  @override
+  String get navToday => 'اليوم';
 
   @override
   String get navQuran => 'القرآن';
+
+  @override
+  String get navWorship => 'عبادتي';
+
+  @override
+  String get navLibrary => 'المكتبة';
 
   @override
   String get navPrayer => 'الصلاة';

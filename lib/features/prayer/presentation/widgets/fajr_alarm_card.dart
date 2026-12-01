@@ -108,6 +108,48 @@ class FajrAlarmCard extends ConsumerWidget {
               ),
             ],
           ),
+          if (alarmConfig.enabled && !alarmConfig.canScheduleExact) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 20,
+                    color: Colors.amber,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isArabic
+                          ? 'إذن التنبيه الدقيق غير متاح — قد يتأخر المنبه بسبب توفير الطاقة.'
+                          : 'Exact alarm permission not granted — alarm may be delayed by battery optimization.',
+                      style:
+                          AppTypography.caption(context).copyWith(fontSize: 11),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await notifier.requestExactAlarmsPermission();
+                    },
+                    child: Text(
+                      isArabic ? 'منح الإذن' : 'Enable',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -135,8 +177,8 @@ class FajrAlarmCard extends ConsumerWidget {
                       SnackBar(
                         content: Text(
                           isArabic
-                              ? 'تم إطلاق إشعار تجريبي للمنبه ⏰'
-                              : 'Test alarm notification sent ⏰',
+                              ? 'بدأ صوت المنبه الحقيقي. أوقفه من الإشعار ⏰'
+                              : 'Real alarm started. Stop it from its notification ⏰',
                         ),
                         duration: const Duration(seconds: 2),
                       ),
@@ -363,6 +405,42 @@ class FajrAlarmCard extends ConsumerWidget {
                           isDark ? AppColors.gold : AppColors.tealPrimary,
                       onChanged: (val) => notifier.setSound(val),
                     ),
+                    if (config.playSound) ...[
+                      // ignore: deprecated_member_use
+                      RadioListTile<String>(
+                        dense: true,
+                        value: 'system',
+                        // ignore: deprecated_member_use
+                        groupValue: config.alarmSoundChoice,
+                        title: Text(
+                          isArabic ? 'نغمة منبه الهاتف' : 'Phone alarm tone',
+                        ),
+                        // ignore: deprecated_member_use
+                        onChanged: (_) =>
+                            notifier.setAlarmSoundChoice('system'),
+                      ),
+                      if (config.alarmSoundChoice == 'system')
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 56,
+                            end: 16,
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: () async {
+                                await notifier.chooseSystemAlarmSound();
+                              },
+                              icon: const Icon(Icons.music_note_rounded),
+                              label: Text(
+                                isArabic
+                                    ? 'اختيار نغمة الهاتف'
+                                    : 'Choose phone tone',
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                     SwitchListTile.adaptive(
                       title: Text(isArabic ? 'الاهتزاز' : 'Vibration'),
                       value: config.enableVibration,
@@ -370,7 +448,49 @@ class FajrAlarmCard extends ConsumerWidget {
                           isDark ? AppColors.gold : AppColors.tealPrimary,
                       onChanged: (val) => notifier.setVibration(val),
                     ),
+                    const SizedBox(height: 12),
+                    const Divider(),
 
+                    // Snooze Duration
+                    Text(
+                      isArabic ? 'مدة الغفوة' : 'Snooze Duration',
+                      style: AppTypography.titleMedium(context).copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [5, 10, 15, 20].map((snooze) {
+                          final isSelected = config.snoozeMinutes == snooze;
+                          final label = isArabic
+                              ? '$snooze ${snooze <= 10 ? 'دقائق' : 'دقيقة'}'
+                              : '$snooze min';
+                          return ChoiceChip(
+                            label: Text(label),
+                            selected: isSelected,
+                            selectedColor: isDark
+                                ? AppColors.gold
+                                : AppColors.tealPrimary,
+                            labelStyle: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : (isDark
+                                      ? AppColors.darkTextPrimary
+                                      : AppColors.lightTextPrimary),
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                            onSelected: (_) =>
+                                notifier.setSnoozeMinutes(snooze),
+                          );
+                        }).toList(),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
@@ -388,8 +508,8 @@ class FajrAlarmCard extends ConsumerWidget {
                               SnackBar(
                                 content: Text(
                                   isArabic
-                                      ? 'تم إرسال إشعار تجريبي للمنبه'
-                                      : 'Test alarm notification sent',
+                                      ? 'بدأ صوت المنبه الحقيقي'
+                                      : 'Real alarm sound started',
                                 ),
                               ),
                             );

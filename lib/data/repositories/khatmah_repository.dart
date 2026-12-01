@@ -1,5 +1,9 @@
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/providers/database_providers.dart';
+import '../database/drift/noor_database.dart';
 
 /// Represents an active or pending Quran Khatmah (reading plan).
 class KhatmahPlan {
@@ -82,6 +86,9 @@ class KhatmahPlan {
 }
 
 class KhatmahRepository {
+  KhatmahRepository({NoorDatabase? db}) : _db = db;
+
+  final NoorDatabase? _db;
   static const _keyIsActive = 'khatmah_active';
   static const _keyTargetDays = 'khatmah_target_days';
   static const _keyStartDate = 'khatmah_start_date';
@@ -91,6 +98,28 @@ class KhatmahRepository {
   static const _keyLastReadDate = 'khatmah_last_read_date';
 
   Future<KhatmahPlan> getPlan() async {
+    if (_db != null) {
+      final rows = await _db.select(_db.khatmahPlans).get();
+      if (rows.isNotEmpty) {
+        final row = rows.last;
+        final now = DateTime.now();
+        final isSameDay = now.year == row.lastReadDate.year &&
+            now.month == row.lastReadDate.month &&
+            now.day == row.lastReadDate.day;
+        final dailyPages = isSameDay ? row.dailyPagesReadToday : 0;
+
+        return KhatmahPlan(
+          isActive: row.isActive,
+          targetDays: row.targetDays,
+          startDate: row.startDate,
+          startPage: row.startPage,
+          currentPage: row.currentPage,
+          dailyPagesReadToday: dailyPages,
+          lastReadDate: row.lastReadDate,
+        );
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final isActive = prefs.getBool(_keyIsActive) ?? false;
     final targetDays = prefs.getInt(_keyTargetDays) ?? 30;
@@ -126,6 +155,23 @@ class KhatmahRepository {
   }
 
   Future<void> savePlan(KhatmahPlan plan) async {
+    if (_db != null) {
+      await _db.transaction(() async {
+        await _db.delete(_db.khatmahPlans).go();
+        await _db.into(_db.khatmahPlans).insert(
+              KhatmahPlansCompanion.insert(
+                isActive: Value(plan.isActive),
+                targetDays: Value(plan.targetDays),
+                startDate: plan.startDate,
+                startPage: Value(plan.startPage),
+                currentPage: Value(plan.currentPage),
+                dailyPagesReadToday: Value(plan.dailyPagesReadToday),
+                lastReadDate: plan.lastReadDate,
+              ),
+            );
+      });
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyIsActive, plan.isActive);
     await prefs.setInt(_keyTargetDays, plan.targetDays);
@@ -140,6 +186,9 @@ class KhatmahRepository {
   }
 
   Future<void> clearPlan() async {
+    if (_db != null) {
+      await _db.delete(_db.khatmahPlans).go();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyIsActive);
     await prefs.remove(_keyTargetDays);
@@ -218,7 +267,8 @@ class KhatmahNotifier extends StateNotifier<KhatmahPlan> {
 }
 
 final khatmahRepositoryProvider = Provider<KhatmahRepository>((ref) {
-  return KhatmahRepository();
+  final db = ref.watch(databaseProvider);
+  return KhatmahRepository(db: db);
 });
 
 final khatmahProvider = StateNotifierProvider<KhatmahNotifier, KhatmahPlan>((ref) {

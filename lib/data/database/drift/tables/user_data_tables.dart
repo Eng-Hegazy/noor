@@ -85,3 +85,36 @@ class DownloadedAudio extends Table {
       ];
 }
 
+/// Daily worship habit tracking records (consolidated into SQLite Schema Version 2).
+class DailyWorshipRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get dateString => text()(); // YYYY-MM-DD
+  BoolColumn get fajr => boolean().withDefault(const Constant(false))();
+  BoolColumn get dhuhr => boolean().withDefault(const Constant(false))();
+  BoolColumn get asr => boolean().withDefault(const Constant(false))();
+  BoolColumn get maghrib => boolean().withDefault(const Constant(false))();
+  BoolColumn get isha => boolean().withDefault(const Constant(false))();
+  IntColumn get quranPagesRead => integer().withDefault(const Constant(0))();
+  BoolColumn get morningAdhkar => boolean().withDefault(const Constant(false))();
+  BoolColumn get eveningAdhkar => boolean().withDefault(const Constant(false))();
+  BoolColumn get sleepAdhkar => boolean().withDefault(const Constant(false))();
+  BoolColumn get isExcused => boolean().withDefault(const Constant(false))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {dateString},
+      ];
+}
+
+/// Active Khatmah configuration plans (consolidated into SQLite Schema Version 2).
+class KhatmahPlans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(false))();
+  IntColumn get targetDays => integer().withDefault(const Constant(30))();
+  DateTimeColumn get startDate => dateTime()();
+  IntColumn get startPage => integer().withDefault(const Constant(1))();
+  IntColumn get currentPage => integer().withDefault(const Constant(1))();
+  IntColumn get dailyPagesReadToday => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastReadDate => dateTime()();
+}
+

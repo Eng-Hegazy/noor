@@ -103,6 +103,15 @@ class FakeAudioProvider implements AudioProvider {
   Future<List<Reciter>> getAvailableReciters() async {
     return const [
       Reciter(
+        id: 'aaqib_azeez_cc0',
+        name: 'Aaqib Azeez (Murattal - CC0 & CC BY-SA 4.0)',
+        nameArabic: 'عاقب عزيز (مرتل - رخص مشاع إبداعي معتمدة)',
+        sourceName: 'Wikimedia Commons',
+        sourceAttributionUrl: 'https://commons.wikimedia.org',
+        isPartialCollection: true,
+        availableSurahs: [1, 67, 78, 103, 108, 112, 113, 114],
+      ),
+      Reciter(
         id: 'husary',
         name: 'Mahmoud Khalil Al-Husary',
         nameArabic: 'محمود خليل الحصري (مرتل)',
@@ -220,7 +229,8 @@ void main() {
   });
 
   test('playAyah plays local file when downloaded', () async {
-    fakeAudioProv.downloadedAyahs.add('husary:1_2');
+    final selectedReciter = container.read(quranAudioControllerProvider).reciterId;
+    fakeAudioProv.downloadedAyahs.add('$selectedReciter:1_2');
     final controller = container.read(quranAudioControllerProvider.notifier);
 
     await controller.playAyah(1, 2, maxAyahsInSurah: 7);
@@ -229,7 +239,7 @@ void main() {
     expect(state.currentSurahNumber, equals(1));
     expect(state.currentAyahNumber, equals(2));
     expect(state.isOffline, isTrue);
-    expect(fakePlaybackService.lastPlayedPath, equals('/local/storage/husary/1_2.mp3'));
+    expect(fakePlaybackService.lastPlayedPath, equals('/local/storage/$selectedReciter/1_2.mp3'));
   });
 
   test('nextAyah and previousAyah navigate through surah verses accurately', () async {
@@ -270,5 +280,67 @@ void main() {
     expect(state.reciterId, equals('alafasy'));
     expect(state.reciterName, equals('Mishary Rashid Alafasy'));
     expect(state.reciterNameArabic, equals('مشاري راشد العفاسي'));
+  });
+
+  test('playFullSurah sets isFullSurahPlayback true and plays full surah url', () async {
+    final controller = container.read(quranAudioControllerProvider.notifier);
+
+    await controller.playFullSurah(1);
+    final state = container.read(quranAudioControllerProvider);
+
+    expect(state.isFullSurahPlayback, isTrue);
+    expect(state.currentSurahNumber, equals(1));
+    expect(state.currentAyahNumber, equals(1));
+    expect(fakePlaybackService.lastPlayedUrl, contains('/1.mp3'));
+  });
+
+  test('repetition with delay sets isWaitingRepeatDelay and handles completion', () async {
+    final controller = container.read(quranAudioControllerProvider.notifier);
+
+    controller.setRepeatCount(3);
+    controller.setRepeatDelaySeconds(1);
+    await controller.playAyah(1, 1, maxAyahsInSurah: 7);
+
+    expect(container.read(quranAudioControllerProvider).repeatCount, equals(3));
+    expect(container.read(quranAudioControllerProvider).repeatDelaySeconds, equals(1));
+    expect(container.read(quranAudioControllerProvider).isFullSurahPlayback, isFalse);
+
+    // Simulate completion of ayah
+    fakePlaybackService.playerStateController.add(
+      PlayerState(false, ProcessingState.completed),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    // While waiting repeat delay, isWaitingRepeatDelay is true and repeatTimesLeft decrements
+    final waitingState = container.read(quranAudioControllerProvider);
+    expect(waitingState.isWaitingRepeatDelay, isTrue);
+    expect(waitingState.repeatTimesLeft, equals(2));
+
+    // Changing ayah immediately cancels the delay timer
+    await controller.playAyah(1, 2, maxAyahsInSurah: 7);
+    final newState = container.read(quranAudioControllerProvider);
+    expect(newState.isWaitingRepeatDelay, isFalse);
+    expect(newState.currentAyahNumber, equals(2));
+  });
+
+  test('stop cancels repeat delay immediately', () async {
+    final controller = container.read(quranAudioControllerProvider.notifier);
+
+    controller.setRepeatCount(2);
+    controller.setRepeatDelaySeconds(2);
+    await controller.playAyah(1, 1, maxAyahsInSurah: 7);
+
+    // Simulate completion
+    fakePlaybackService.playerStateController.add(
+      PlayerState(false, ProcessingState.completed),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(container.read(quranAudioControllerProvider).isWaitingRepeatDelay, isTrue);
+
+    await controller.stop();
+    final stoppedState = container.read(quranAudioControllerProvider);
+    expect(stoppedState.isWaitingRepeatDelay, isFalse);
+    expect(stoppedState.isPlaying, isFalse);
   });
 }

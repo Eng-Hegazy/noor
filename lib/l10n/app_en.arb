@@ -1,11 +1,14 @@
 {
   "@@locale": "en",
-  "appName": "NOOR",
+  "appName": "نور الرحمن - noor",
   "@appName": {
     "description": "The application name, shown on the splash screen and app switcher."
   },
-  "navHome": "Home",
+  "navHome": "Today",
+  "navToday": "Today",
   "navQuran": "Qur'an",
+  "navWorship": "Worship",
+  "navLibrary": "Library",
   "navPrayer": "Prayer",
   "navAdhkar": "Adhkar",
   "navMore": "More",

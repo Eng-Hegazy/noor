@@ -159,4 +159,57 @@ class AppTypography {
       color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
     );
   }
+
+  // Button
+  static TextStyle button(BuildContext context) {
+    return const TextStyle(
+      fontSize: 14.0,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.2,
+      height: 1.2,
+    );
+  }
+
+  // Small Badge / Pill Label
+  static TextStyle badge(BuildContext context, {Color? color}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.bold,
+      letterSpacing: 0.2,
+      height: 1.2,
+      color: color ?? (isDark ? AppColors.gold : AppColors.tealPrimary),
+    );
+  }
+
+  // Section Header Title
+  static TextStyle sectionHeaderTitle(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 15.0,
+      fontWeight: FontWeight.bold,
+      height: 1.3,
+      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+    );
+  }
+
+  // Search Field Hint
+  static TextStyle searchHint(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 14.0,
+      fontWeight: FontWeight.normal,
+      color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+    );
+  }
+
+  // Metadata / Date / Verse Info
+  static TextStyle metadata(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: 12.0,
+      fontWeight: FontWeight.w500,
+      color: isDark ? AppColors.gold : AppColors.goldMuted,
+    );
+  }
 }

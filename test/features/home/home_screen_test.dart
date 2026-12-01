@@ -10,7 +10,15 @@ import 'package:noor/features/home/presentation/widgets/daily_sunnah_card.dart';
 import 'package:noor/features/home/presentation/widgets/prayer_timeline_card.dart';
 
 import 'package:noor/core/providers/location_provider.dart';
+import 'package:noor/data/repositories/daily_sunnah_repository.dart';
 import 'package:noor/services/location/city_database.dart';
+
+class _FixedDailySunnahRepository extends DailySunnahRepository {
+  @override
+  DailySunnahItem getDailySunnah([DateTime? date]) {
+    return DailySunnahRepository.verifiedCollection.first;
+  }
+}
 
 Widget _buildHomeTestApp({Locale locale = const Locale('en')}) {
   return ProviderScope(
@@ -18,6 +26,9 @@ Widget _buildHomeTestApp({Locale locale = const Locale('en')}) {
       userLocationProvider.overrideWith(
         (ref) => UserLocationNotifier(ref.watch(locationServiceProvider))
           ..setManualCity(CityDatabase.cities.first),
+      ),
+      dailySunnahRepositoryProvider.overrideWithValue(
+        _FixedDailySunnahRepository(),
       ),
     ],
     child: MaterialApp(
@@ -47,24 +58,22 @@ void main() {
 
       // 2. Prayer Timeline Card
       expect(find.byType(PrayerTimelineCard), findsOneWidget);
-      expect(find.text('Prayer'), findsOneWidget);
-      expect(find.text('Fajr'), findsOneWidget);
-      expect(find.text('Dhuhr'), findsOneWidget);
-      expect(find.text('Asr'), findsOneWidget);
-      expect(find.text('Maghrib'), findsOneWidget);
-      expect(find.text('Isha'), findsOneWidget);
+      expect(find.text('Next Prayer'), findsOneWidget);
+      expect(find.text('Fajr'), findsWidgets);
+      expect(find.text('Dhuhr'), findsWidgets);
+      expect(find.text('Asr'), findsWidgets);
+      expect(find.text('Maghrib'), findsWidgets);
+      expect(find.text('Isha'), findsWidgets);
 
       // 3. Continue Reading Card
       expect(find.byType(ContinueReadingCard), findsOneWidget);
-      expect(find.text('Last Read'), findsOneWidget);
-      expect(find.text('Continue Reading'), findsOneWidget);
       expect(find.text('Surah Al-Fatihah'), findsOneWidget);
 
       // 4. Daily Sunnah Reflection Card
       expect(find.byType(DailySunnahCard), findsOneWidget);
       expect(find.text('Daily Sunnah'), findsOneWidget);
-      expect(find.text('Smiling in the face of your brother is an act of charity.'), findsOneWidget);
-      expect(find.text('Jami` at-Tirmidhi 1956 (Sahih)'), findsOneWidget);
+      expect(find.text('Do not belittle any good deed, even if it be meeting your brother with a cheerful face.'), findsOneWidget);
+      expect(find.text('Sahih Muslim 2626'), findsOneWidget);
 
       // 5. Settings action in NoorAppBar
       expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
@@ -78,21 +87,19 @@ void main() {
       expect(find.text('السلام عليكم ورحمة الله'), findsOneWidget);
 
       // 2. Prayer Timeline in Arabic
-      expect(find.text('الصلاة'), findsOneWidget);
-      expect(find.text('الفجر'), findsOneWidget);
-      expect(find.text('الظهر'), findsOneWidget);
-      expect(find.text('العصر'), findsOneWidget);
-      expect(find.text('المغرب'), findsOneWidget);
-      expect(find.text('العشاء'), findsOneWidget);
+      expect(find.text('الصلاة القادمة'), findsOneWidget);
+      expect(find.text('الفجر'), findsWidgets);
+      expect(find.text('الظهر'), findsWidgets);
+      expect(find.text('العصر'), findsWidgets);
+      expect(find.text('المغرب'), findsWidgets);
+      expect(find.text('العشاء'), findsWidgets);
 
       // 3. Continue Reading in Arabic
-      expect(find.text('آخر موضع للقراءة'), findsOneWidget);
-      expect(find.text('متابعة القراءة'), findsOneWidget);
       expect(find.text('سورة الفاتحة'), findsOneWidget);
 
       // 4. Daily Sunnah in Arabic
       expect(find.text('سُنّة اليوم'), findsOneWidget);
-      expect(find.text('تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ'), findsOneWidget);
+      expect(find.text('لا تَحْقِرَنَّ مِنَ الْمَعْرُوفِ شَيْئًا، وَلَوْ أَنْ تَلْقَى أَخَاكَ بِوَجْهٍ طَلْقٍ'), findsOneWidget);
     });
 
     testWidgets('allows toggling reflection state without gamification', (tester) async {

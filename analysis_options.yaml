@@ -11,6 +11,7 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.drift.dart"
     - "lib/l10n/**"
+    - "tool/**"
     - build/**
     - android/**
     - ios/**

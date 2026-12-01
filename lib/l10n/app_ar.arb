@@ -1,8 +1,11 @@
 {
   "@@locale": "ar",
-  "appName": "نور",
-  "navHome": "الرئيسية",
+  "appName": "نور الرحمن - noor",
+  "navHome": "اليوم",
+  "navToday": "اليوم",
   "navQuran": "القرآن",
+  "navWorship": "عبادتي",
+  "navLibrary": "المكتبة",
   "navPrayer": "الصلاة",
   "navAdhkar": "الأذكار",
   "navMore": "المزيد",

@@ -9,13 +9,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'NOOR';
+  String get appName => 'نور الرحمن - noor';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => 'Today';
+
+  @override
+  String get navToday => 'Today';
 
   @override
   String get navQuran => 'Qur\'an';
+
+  @override
+  String get navWorship => 'Worship';
+
+  @override
+  String get navLibrary => 'Library';
 
   @override
   String get navPrayer => 'Prayer';

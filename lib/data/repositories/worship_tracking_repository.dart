@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/providers/database_providers.dart';
+import '../database/drift/noor_database.dart';
 
 /// Single day worship record.
 class DailyWorshipRecord {
@@ -15,6 +19,7 @@ class DailyWorshipRecord {
     this.morningAdhkar = false,
     this.eveningAdhkar = false,
     this.sleepAdhkar = false,
+    this.isExcused = false,
   });
 
   final String dateString; // YYYY-MM-DD
@@ -27,6 +32,7 @@ class DailyWorshipRecord {
   final bool morningAdhkar;
   final bool eveningAdhkar;
   final bool sleepAdhkar;
+  final bool isExcused;
 
   int get completedPrayersCount {
     int count = 0;
@@ -56,6 +62,7 @@ class DailyWorshipRecord {
     bool? morningAdhkar,
     bool? eveningAdhkar,
     bool? sleepAdhkar,
+    bool? isExcused,
   }) {
     return DailyWorshipRecord(
       dateString: dateString,
@@ -68,6 +75,7 @@ class DailyWorshipRecord {
       morningAdhkar: morningAdhkar ?? this.morningAdhkar,
       eveningAdhkar: eveningAdhkar ?? this.eveningAdhkar,
       sleepAdhkar: sleepAdhkar ?? this.sleepAdhkar,
+      isExcused: isExcused ?? this.isExcused,
     );
   }
 
@@ -82,6 +90,7 @@ class DailyWorshipRecord {
         'morningAdhkar': morningAdhkar,
         'eveningAdhkar': eveningAdhkar,
         'sleepAdhkar': sleepAdhkar,
+        'isExcused': isExcused,
       };
 
   factory DailyWorshipRecord.fromJson(Map<String, dynamic> json) {
@@ -96,6 +105,7 @@ class DailyWorshipRecord {
       morningAdhkar: json['morningAdhkar'] as bool? ?? false,
       eveningAdhkar: json['eveningAdhkar'] as bool? ?? false,
       sleepAdhkar: json['sleepAdhkar'] as bool? ?? false,
+      isExcused: json['isExcused'] as bool? ?? false,
     );
   }
 
@@ -113,6 +123,7 @@ class WorshipStats {
     required this.prayerCompletionRate,
     required this.totalPagesRead,
     required this.totalAdhkarCompleted,
+    this.excusedDaysCount = 0,
   });
 
   final int periodDays;
@@ -121,9 +132,13 @@ class WorshipStats {
   final double prayerCompletionRate; // 0.0 to 1.0
   final int totalPagesRead;
   final int totalAdhkarCompleted;
+  final int excusedDaysCount;
 }
 
 class WorshipTrackingRepository {
+  WorshipTrackingRepository({NoorDatabase? db}) : _db = db;
+
+  final NoorDatabase? _db;
   static const _prefix = 'worship_record_';
 
   String _formatDate(DateTime dt) {
@@ -135,6 +150,28 @@ class WorshipTrackingRepository {
 
   Future<DailyWorshipRecord> getRecordForDate(DateTime date) async {
     final dateKey = _formatDate(date);
+    if (_db != null) {
+      final rows = await (_db.select(_db.dailyWorshipRecords)
+            ..where((t) => t.dateString.equals(dateKey)))
+          .get();
+      if (rows.isNotEmpty) {
+        final row = rows.first;
+        return DailyWorshipRecord(
+          dateString: row.dateString,
+          fajr: row.fajr,
+          dhuhr: row.dhuhr,
+          asr: row.asr,
+          maghrib: row.maghrib,
+          isha: row.isha,
+          quranPagesRead: row.quranPagesRead,
+          morningAdhkar: row.morningAdhkar,
+          eveningAdhkar: row.eveningAdhkar,
+          sleepAdhkar: row.sleepAdhkar,
+          isExcused: row.isExcused,
+        );
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('$_prefix$dateKey');
     if (raw == null) {
@@ -149,6 +186,23 @@ class WorshipTrackingRepository {
   }
 
   Future<void> saveRecord(DailyWorshipRecord record) async {
+    if (_db != null) {
+      await _db.into(_db.dailyWorshipRecords).insertOnConflictUpdate(
+            DailyWorshipRecordsCompanion.insert(
+              dateString: record.dateString,
+              fajr: Value(record.fajr),
+              dhuhr: Value(record.dhuhr),
+              asr: Value(record.asr),
+              maghrib: Value(record.maghrib),
+              isha: Value(record.isha),
+              quranPagesRead: Value(record.quranPagesRead),
+              morningAdhkar: Value(record.morningAdhkar),
+              eveningAdhkar: Value(record.eveningAdhkar),
+              sleepAdhkar: Value(record.sleepAdhkar),
+              isExcused: Value(record.isExcused),
+            ),
+          );
+    }
     final prefs = await SharedPreferences.getInstance();
     final raw = jsonEncode(record.toJson());
     await prefs.setString('$_prefix${record.dateString}', raw);
@@ -160,17 +214,27 @@ class WorshipTrackingRepository {
     int totalPrayers = 0;
     int totalPages = 0;
     int totalAdhkar = 0;
+    int excusedDays = 0;
 
     for (int i = 0; i < days; i++) {
-      final date = now.subtract(Duration(days: i));
+      final date = DateTime(now.year, now.month, now.day - i);
       final rec = await getRecordForDate(date);
-      totalPrayers += rec.completedPrayersCount;
+      if (rec.isExcused) {
+        excusedDays++;
+      } else {
+        totalPrayers += rec.completedPrayersCount;
+      }
       totalPages += rec.quranPagesRead;
       totalAdhkar += rec.completedAdhkarCount;
     }
 
-    final maxPrayers = days * 5;
-    final rate = maxPrayers > 0 ? (totalPrayers / maxPrayers).clamp(0.0, 1.0) : 0.0;
+    final activeDays = days - excusedDays;
+    final maxPrayers = activeDays * 5;
+    // If all days in the period were paused, completion rate is 0.0
+    // (omits active tracking rather than asserting an unsupported 100% completion claim).
+    final rate = maxPrayers > 0
+        ? (totalPrayers / maxPrayers).clamp(0.0, 1.0)
+        : 0.0;
 
     return WorshipStats(
       periodDays: days,
@@ -179,6 +243,7 @@ class WorshipTrackingRepository {
       prayerCompletionRate: rate,
       totalPagesRead: totalPages,
       totalAdhkarCompleted: totalAdhkar,
+      excusedDaysCount: excusedDays,
     );
   }
 }
@@ -229,6 +294,12 @@ class WorshipTrackingNotifier extends StateNotifier<DailyWorshipRecord> {
     await _repository.saveRecord(state);
   }
 
+  Future<void> toggleExcusedMode() async {
+    final updated = state.copyWith(isExcused: !state.isExcused);
+    state = updated;
+    await _repository.saveRecord(state);
+  }
+
   Future<void> toggleAdhkar(String type) async {
     DailyWorshipRecord updated;
     switch (type.toLowerCase()) {
@@ -260,7 +331,8 @@ class WorshipTrackingNotifier extends StateNotifier<DailyWorshipRecord> {
 
 final worshipTrackingRepositoryProvider =
     Provider<WorshipTrackingRepository>((ref) {
-  return WorshipTrackingRepository();
+  final db = ref.watch(databaseProvider);
+  return WorshipTrackingRepository(db: db);
 });
 
 final worshipTrackingProvider =

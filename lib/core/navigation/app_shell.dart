@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../accessibility/accessible_tap_target.dart';
 import '../localization/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../utils/perf_tracker.dart';
 
 /// The foundational 4-destination application navigation shell for NOOR.
 ///
@@ -18,28 +19,60 @@ import '../theme/app_colors.dart';
 /// Accommodates a dedicated docking slot for the persistent floating audio mini-player.
 class AppShell extends StatelessWidget {
   const AppShell({
-    required this.child,
-    required this.currentIndex,
+    this.child,
+    this.navigationShell,
+    this.currentIndex,
     super.key,
   });
 
-  final Widget child;
-  final int currentIndex;
+  final Widget? child;
+  final StatefulNavigationShell? navigationShell;
+  final int? currentIndex;
 
   static int calculateSelectedIndex(BuildContext context) {
     final String location = GoRouterState.of(context).uri.path;
     if (location.startsWith('/quran')) return 1;
-    if (location.startsWith('/prayer') || location.startsWith('/qibla')) return 2;
-    if (location.startsWith('/adhkar') ||
-        location.startsWith('/hadith') ||
+    if (location.startsWith('/worship') ||
+        location.startsWith('/prayer') ||
+        location.startsWith('/qibla') ||
+        location.startsWith('/adhkar') ||
         location.startsWith('/tasbeeh') ||
-        location.startsWith('/calendar')) {
+        location.startsWith('/qada') ||
+        location.startsWith('/mosque') ||
+        location.startsWith('/travel')) {
+      return 2;
+    }
+    if (location.startsWith('/library') ||
+        location.startsWith('/hadith') ||
+        location.startsWith('/calendar') ||
+        location.startsWith('/ramadan') ||
+        location.startsWith('/good-deeds') ||
+        location.startsWith('/names-of-allah') ||
+        location.startsWith('/prayer-guide') ||
+        location.startsWith('/hajj-umrah') ||
+        location.startsWith('/alphabet') ||
+        location.startsWith('/sharing') ||
+        location.startsWith('/settings') ||
+        location.startsWith('/provenance') ||
+        location.startsWith('/reciters')) {
       return 3;
     }
-    return 0; // Default to Home
+    return 0; // Default to Home (اليوم)
   }
 
   void _onItemTapped(int index, BuildContext context) {
+    final from = navigationShell?.currentIndex ?? currentIndex ?? 0;
+    PerfTracker.start('TabSwitch_${from}_to_$index');
+    if (navigationShell != null) {
+      navigationShell!.goBranch(
+        index,
+        initialLocation: index == navigationShell!.currentIndex,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        PerfTracker.finish('TabSwitch_${from}_to_$index', 'TabRendered');
+      });
+      return;
+    }
     switch (index) {
       case 0:
         context.go('/home');
@@ -48,10 +81,10 @@ class AppShell extends StatelessWidget {
         context.go('/quran');
         break;
       case 2:
-        context.go('/prayer');
+        context.go('/worship');
         break;
       case 3:
-        context.go('/adhkar');
+        context.go('/library');
         break;
     }
   }
@@ -60,11 +93,16 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final int selectedIndex = navigationShell != null
+        ? navigationShell!.currentIndex
+        : (currentIndex ?? calculateSelectedIndex(context));
+    final Widget bodyWidget = navigationShell ?? child ?? const SizedBox.shrink();
 
     return Scaffold(
-      body: child,
+      body: bodyWidget,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
           border: Border(
             top: BorderSide(
               color: isDark ? AppColors.darkDivider : AppColors.lightDivider,
@@ -73,28 +111,28 @@ class AppShell extends StatelessWidget {
           ),
         ),
         child: NavigationBar(
-          selectedIndex: currentIndex,
+          selectedIndex: selectedIndex,
           onDestinationSelected: (idx) => _onItemTapped(idx, context),
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: l10n.navHome,
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: l10n.navToday,
             ),
             NavigationDestination(
               icon: const Icon(Icons.menu_book_outlined),
-              selectedIcon: const Icon(Icons.menu_book),
+              selectedIcon: const Icon(Icons.menu_book_rounded),
               label: l10n.navQuran,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.access_time_outlined),
-              selectedIcon: const Icon(Icons.access_time_filled),
-              label: l10n.navPrayerAndQibla,
+              icon: const Icon(Icons.spa_outlined),
+              selectedIcon: const Icon(Icons.spa_rounded),
+              label: l10n.navWorship,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.spa_outlined),
-              selectedIcon: const Icon(Icons.spa),
-              label: l10n.navRemembrance,
+              icon: const Icon(Icons.local_library_outlined),
+              selectedIcon: const Icon(Icons.local_library_rounded),
+              label: l10n.navLibrary,
             ),
           ],
         ),
@@ -134,7 +172,10 @@ class NoorAppBar extends StatelessWidget implements PreferredSizeWidget {
         if (showSettings)
           AccessibleTapTarget(
             semanticLabel: l10n.settingsTitle,
-            onTap: () => context.push('/settings'),
+            onTap: () {
+              PerfTracker.start('OpenSettings');
+              context.push('/settings');
+            },
             child: const Icon(Icons.settings_outlined),
           ),
         const SizedBox(width: 8),
