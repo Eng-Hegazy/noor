@@ -38,28 +38,35 @@ To run NOOR locally on a connected Android device or emulator:
 
 ## Quick Start
 
-**Prerequisites:** Flutter SDK (`>=3.22.0`, verified on **Flutter 3.47.5** / **Dart 3.13.4**), Android SDK (**API 36**), and a connected device or emulator.
+**Prerequisites:** Flutter SDK (`>=3.22.0`, tested on **Flutter 3.47.5** / **Dart 3.13.4**), Android SDK (**API 36**), and a connected device or emulator.
+
+On a fresh clone, generate the Drift database code once before running:
 
 ```bash
-flutter run
+flutter pub get && dart run build_runner build --delete-conflicting-outputs && flutter run
 ```
-
-`flutter run` resolves `pubspec.yaml` dependencies, runs `flutter gen-l10n` localization generation, and launches the app on your connected target.
 
 ---
 
 ## Tests, Static Analysis & CI
 
-NOOR includes a GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) that verifies formatting (advisory), static analysis, automated tests, the release licensing gate, and Android debug APK compilation.
+NOOR includes a GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) that runs on every push and pull request to verify:
 
-### Local Verification Commands & Current Observed Status
+1. Dependency resolution (`flutter pub get`) and Drift code generation (`dart run build_runner build --delete-conflicting-outputs`)
+2. Formatting check (`dart format --output=none --set-exit-if-changed lib test`, advisory)
+3. Static analysis (`flutter analyze`)
+4. Automated test suite (`flutter test`)
+5. Release licensing gate (`dart run tool/licensing/validate_release_licensing.dart --mode=release`)
+6. Android debug APK compilation (`flutter build apk --debug`)
 
-| Check | Command | Current Observed Result (Local) |
-| :--- | :--- | :--- |
-| **Static Analysis** | `flutter analyze --no-pub` | **0 issues found** (0 errors, 0 warnings, 0 infos) |
-| **Automated Tests** | `flutter test --no-pub` | **554 passed, 1 failed, 0 skipped** (555 total; remaining failure in `test/services/audio/kfgqpc_audio_catalog_test.dart:119` regarding `isLicenseVerified`) |
-| **Release Licensing Gate** | `dart run tool/licensing/validate_release_licensing.dart --mode=release` | **PASSED** (Exit Code 0) |
-| **Code Formatting** | `dart format --output=none --set-exit-if-changed lib test` | **204 of 242 files** differ from `dart format` (advisory in CI) |
+### Running Checks Locally
+
+```bash
+flutter analyze
+flutter test
+dart format --output=none --set-exit-if-changed lib test
+dart run tool/licensing/validate_release_licensing.dart --mode=release
+```
 
 > **Audio Asset Note:** Unverified local `assets/audio/` files are excluded from the public repository and removed from `pubspec.yaml` pending formal audio rights clearance (see [`THIRD_PARTY_LICENSE_AUDIT.md`](THIRD_PARTY_LICENSE_AUDIT.md)).
 
